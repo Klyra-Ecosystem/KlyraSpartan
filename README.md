@@ -16,8 +16,6 @@
 
 ---
 
-## 🇺🇸 English
-
 **Klyra Spartan** is an open-source UWP web browser built natively for Windows 10 and Windows 11. Inspired by the iconic minimalism, speed, and clean Fluent Design of the classic *Project Spartan / Edge Legacy* era, it combines authentic native XAML controls (`AcrylicBrush`, `Reveal Highlight`, and classic sharp geometry) with the full power and compatibility of Microsoft's modern **Chromium WebView2** engine.
 
 ### ✨ Key Features
@@ -41,26 +39,6 @@
    git clone https://github.com
    ```
 3. Open the `.sln` file in Visual Studio, restore NuGet packages (`Microsoft.UI.Xaml 2.8.x`), select **`x64`** and run (`F5`).
-
----
-
-## 🇧🇷 Português
-
-O **Klyra Spartan** é um navegador web UWP de código aberto construído nativamente para Windows 10 e Windows 11. Inspirado no minimalismo, leveza e no Fluent Design clássico da era *Project Spartan / Edge Legacy*, ele une controles XAML 100% nativos (transparência *Acrylic*, *Reveal Highlight* e cantos clássicos) com toda a velocidade e compatibilidade web moderna do motor **Chromium WebView2**.
-
-### ✨ Recursos Principais
-- **Interface Fluent Clássica do Windows 10:** Barra de título em acrílico, abas clássicas, menus nativos, páginas de erro próprias e suporte a Tema Claro/Escuro.
-- **Separar Guias para Depois:** Salve todas as abas abertas em um grupo com 1 clique para limpar sua área de trabalho e restaurar quando quiser.
-- **Suporte a Centenas de Abas + Uso de Memória:** Animações suaves no botão `+`, rolagem horizontal para uso intenso, botão `X` exclusivo na aba ativa (evitando cliques acidentais), menu de guias recém-fechadas (`Ctrl+Shift+T`) e indicador de consumo de RAM (MB) ao parar o mouse por 2 segundos na guia.
-- **Hub Lateral Integrado:** Favoritos, Lista de Leitura, Histórico e Downloads com a barra inferior clássica de confirmação.
-- **Klyra Account & Klyra Sync (Opcional):** Sincronize Favoritos, Guias Separadas, Histórico, Preenchimento Automático, Configurações e Foto de Perfil na nuvem, com suporte a Verificação em Duas Etapas (2FA) por e-mail.
-- **Multi-idioma em Tempo Real:** Interface disponível em **Português (Brasil)**, **Inglês** e **Espanhol**.
-- **Atualizações Integradas:** Verificação automática e manual de novas versões diretamente pelas Releases do GitHub.
-
-### 📥 Como Instalar
-1. Acesse a aba [**Releases**](https://github.com).
-2. Baixe e execute o instalador **`KlyraSpartanSetup_vX.X.X.X.exe`**.
-3. O instalador configura automaticamente as dependências UWP, o certificado do pacote e instala o Klyra Spartan no Menu Iniciar.
 
 ---
 
