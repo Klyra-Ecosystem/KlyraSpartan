@@ -38,7 +38,7 @@
 1. Install **Visual Studio 2022/2026** with the **Universal Windows Platform (UWP) development** workload (Windows 10 SDK `10.0.19041.0` or higher).
 2. Clone this repository:
    ```bash
-   git clone https://github.com
+   git clone https://github.com/Klyra-Ecosystem/KlyraSpartan
    ```
 3. Open the `.sln` file in Visual Studio, restore NuGet packages (`Microsoft.UI.Xaml 2.8.x`), select **`x64`** and run (`F5`).
 
