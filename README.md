@@ -10,7 +10,7 @@
 [![Framework: UWP + WinUI 2](https://shields.io)](#tech-stack--tecnologias)
 [![Engine: WebView2](https://shields.io)](#features--recursos)
 
-[🇺🇸 English](#-english) • [🇧🇷 Português](#-português) • [📥 Download Latest Release](https://github.com) • [🔒 Privacy Policy](https://workers.dev)
+[🇺🇸 English](#-english) • [📥 Download Latest Release](https://github.com) • [🔒 Privacy Policy](https://workers.dev)
 
 </div>
 
