@@ -1,0 +1,428 @@
+<UserControl
+    x:Class="Klyra_Remastered.Views.NewTabView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:helpers="using:Klyra_Remastered.Helpers"
+    xmlns:models="using:Klyra_Remastered.Models"
+    mc:Ignorable="d"
+    d:DesignHeight="720"
+    d:DesignWidth="1280">
+
+    <UserControl.Resources>
+        <helpers:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <helpers:InverseBoolToVisibilityConverter x:Key="InvBoolToVis" />
+    </UserControl.Resources>
+
+    <Grid x:Name="RootContainer" Background="{ThemeResource EdgeNewTabBackgroundBrush}">
+        <!-- Top-Right Customize Feed / Page Layout Button (Edge Legacy gear) -->
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,12,16,0"
+                    Canvas.ZIndex="5">
+            <Button x:Name="CustomizeButton"
+                    Style="{StaticResource EdgeTabStripButtonStyle}"
+                    Width="36"
+                    Height="32"
+                    ToolTipService.ToolTip="Personalizar esta página">
+                <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE713;" FontSize="15" />
+                <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterStyle="{StaticResource EdgeFlyoutPresenterStyle}">
+                        <StackPanel Width="260" Padding="16">
+                            <TextBlock x:Name="CustomizeHeaderText"
+                                       Text="Personalizar Nova Guia"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       Foreground="{ThemeResource EdgePrimaryTextBrush}"
+                                       Margin="0,0,0,12" />
+                            <ToggleSwitch x:Name="ShowTopSitesToggle"
+                                          Header="Mostrar Principais Sites"
+                                          OnContent="Ativado"
+                                          OffContent="Página em branco"
+                                          Toggled="ShowTopSitesToggle_Toggled"
+                                          Margin="0,0,0,12" />
+                            <Button x:Name="FlyoutAddTopSiteBtn"
+                                    Content="+ Adicionar um site"
+                                    Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    Margin="0,0,0,8"
+                                    Click="AddTopSiteButton_Click" />
+                            <Button x:Name="ResetTopSitesBtn"
+                                    Content="Restaurar sites padrão"
+                                    Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    Click="ResetTopSitesButton_Click" />
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel MaxWidth="648"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Top"
+                        Margin="24,68,24,48">
+
+                <!-- Normal Brand Header with the new Klyra Spartan Emblem -->
+                <StackPanel x:Name="StandardHeaderPanel"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,26"
+                            Spacing="14">
+                    <Image Source="ms-appx:///Assets/AppLogo.png"
+                           Width="42"
+                           Height="42"
+                           Stretch="Uniform"
+                           VerticalAlignment="Center" />
+                    <TextBlock Text="Klyra Spartan"
+                               FontSize="27"
+                               FontWeight="Light"
+                               VerticalAlignment="Center"
+                               Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                </StackPanel>
+
+                <!-- InPrivate Banner (Edge Legacy style when InPrivate) -->
+                <Border x:Name="InPrivateBanner"
+                        Visibility="Collapsed"
+                        Background="#252525"
+                        BorderBrush="#0078D7"
+                        BorderThickness="0,3,0,0"
+                        Padding="24,20"
+                        Margin="0,0,0,26">
+                    <Grid ColumnSpacing="18">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="48" Height="48" Background="#0078D7" VerticalAlignment="Top">
+                            <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                      Glyph="&#xE727;"
+                                      FontSize="24"
+                                      Foreground="White" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <TextBlock x:Name="InPrivateTitleText"
+                                       Text="Navegando InPrivate"
+                                       FontSize="22"
+                                       FontWeight="Light"
+                                       Foreground="White" />
+                            <TextBlock x:Name="InPrivateDescText"
+                                       Text="Quando você usa abas InPrivate, seus dados de navegação (como histórico, arquivos temporários de internet e guias separadas) não são salvos neste computador após fechar a janela."
+                                       FontSize="13"
+                                       Foreground="#CCCCCC"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Centered Edge Legacy Rectangular Search Box + Inline Autocomplete -->
+                <StackPanel Margin="0,0,0,34">
+                    <Border x:Name="SearchBoxBorder"
+                            Height="42"
+                            Background="{ThemeResource EdgeNewTabSearchBackgroundBrush}"
+                            BorderBrush="{ThemeResource EdgeAddressBarBorderBrush}"
+                            BorderThickness="1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="44" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Inline Ghost Autocomplete Preview -->
+                            <TextBlock x:Name="SearchGhostTextBlock"
+                                       Grid.Column="0"
+                                       FontFamily="Segoe UI"
+                                       FontSize="15"
+                                       Padding="14,0,8,0"
+                                       Margin="0,0,0,1"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False"
+                                       MaxLines="1"
+                                       TextTrimming="Clip">
+                                <Run x:Name="SearchGhostPrefixRun" Foreground="Transparent" /><Run x:Name="SearchGhostSuffixRun" Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                            </TextBlock>
+
+                            <TextBox x:Name="NewTabSearchBox"
+                                     Grid.Column="0"
+                                     Style="{StaticResource EdgeBareCenteredTextBoxStyle}"
+                                     PlaceholderText="Pesquisar na Web ou digitar endereço"
+                                     Padding="14,0,8,0"
+                                     FontSize="15"
+                                     TextChanged="NewTabSearchBox_TextChanged"
+                                     PreviewKeyDown="NewTabSearchBox_PreviewKeyDown"
+                                     GotFocus="NewTabSearchBox_GotFocus"
+                                     LostFocus="NewTabSearchBox_LostFocus" />
+
+                            <Button x:Name="SearchSubmitButton"
+                                    Grid.Column="1"
+                                    Width="44"
+                                    Height="40"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Style="{StaticResource ButtonRevealStyle}"
+                                    ToolTipService.ToolTip="Pesquisar"
+                                    Click="SearchSubmitButton_Click">
+                                <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                          Glyph="&#xE721;"
+                                          FontSize="16"
+                                          Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <!-- Remembered Suggestions Dropdown under New Tab Search Box -->
+                    <Border x:Name="NewTabSuggestionsBorder"
+                            Visibility="Collapsed"
+                            Background="{ThemeResource EdgeFlyoutBackgroundBrush}"
+                            BorderBrush="{ThemeResource EdgeAddressBarFocusBorderBrush}"
+                            BorderThickness="1,0,1,1">
+                        <ListView x:Name="NewTabSuggestionsList"
+                                  SelectionMode="Single"
+                                  IsItemClickEnabled="True"
+                                  MaxHeight="220"
+                                  ItemClick="NewTabSuggestionsList_ItemClick">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="MinHeight" Value="34" />
+                                    <Setter Property="Padding" Value="14,4" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="models:AutocompleteSuggestion">
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="18" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Grid.Column="0"
+                                                  FontFamily="{StaticResource EdgeIconFont}"
+                                                  Glyph="{x:Bind IconGlyph}"
+                                                  FontSize="13"
+                                                  Foreground="{ThemeResource EdgeSecondaryTextBrush}"
+                                                  VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{x:Bind DisplayPrimary}"
+                                                   FontSize="13.5"
+                                                   Foreground="{ThemeResource EdgePrimaryTextBrush}"
+                                                   VerticalAlignment="Center"
+                                                   MaxLines="1"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{x:Bind DisplaySecondary}"
+                                                   FontSize="11.5"
+                                                   Foreground="{ThemeResource EdgeSecondaryTextBrush}"
+                                                   VerticalAlignment="Center"
+                                                   MaxLines="1"
+                                                   MaxWidth="220"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Border>
+                </StackPanel>
+
+                <!-- Top Sites Section (Principais sites) -->
+                <StackPanel x:Name="TopSitesSection">
+                    <Grid Margin="0,0,0,12">
+                        <TextBlock x:Name="TopSitesHeaderText"
+                                   Text="Principais sites"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource EdgeSecondaryTextBrush}"
+                                   VerticalAlignment="Center" />
+                        <Button HorizontalAlignment="Right"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Padding="8,4"
+                                Style="{StaticResource ButtonRevealStyle}"
+                                Click="AddTopSiteButton_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                          Glyph="&#xE710;"
+                                          FontSize="11"
+                                          Foreground="{ThemeResource EdgeLinkBrush}" />
+                                <TextBlock x:Name="AddSiteInlineLabel"
+                                           Text="Adicionar um site"
+                                           FontSize="12"
+                                           Foreground="{ThemeResource EdgeLinkBrush}" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <GridView x:Name="TopSitesGridView"
+                              SelectionMode="None"
+                              IsItemClickEnabled="True"
+                              ItemClick="TopSitesGridView_ItemClick"
+                              Padding="0">
+                        <GridView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="4" />
+                            </ItemsPanelTemplate>
+                        </GridView.ItemsPanel>
+                        <GridView.ItemContainerStyle>
+                            <Style TargetType="GridViewItem">
+                                <Setter Property="Margin" Value="0,0,12,12" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                            </Style>
+                        </GridView.ItemContainerStyle>
+                        <GridView.ItemTemplate>
+                            <DataTemplate x:DataType="models:TopSiteItem">
+                                <Border Width="148"
+                                        Height="114"
+                                        Background="{ThemeResource EdgeCardBackgroundBrush}"
+                                        BorderBrush="{ThemeResource EdgeCardBorderBrush}"
+                                        BorderThickness="1">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="*" />
+                                            <RowDefinition Height="32" />
+                                        </Grid.RowDefinitions>
+
+                                        <!-- Tile Emblem Center -->
+                                        <Border Grid.Row="0"
+                                                Width="42"
+                                                Height="42"
+                                                Background="{x:Bind AccentBrush, Mode=OneWay}"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                Margin="0,8,0,0">
+                                            <TextBlock Text="{x:Bind Monogram, Mode=OneWay}"
+                                                       Foreground="White"
+                                                       FontSize="20"
+                                                       FontWeight="SemiBold"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+
+                                        <!-- Top-Right Action Strip (Pin / Edit / Remove) -->
+                                        <StackPanel Grid.Row="0"
+                                                    Orientation="Horizontal"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Top"
+                                                    Margin="2">
+                                            <Button Width="24"
+                                                    Height="24"
+                                                    Padding="0"
+                                                    Background="Transparent"
+                                                    BorderThickness="0"
+                                                    Tag="{x:Bind}"
+                                                    ToolTipService.ToolTip="{x:Bind PinTooltip, Mode=OneWay}"
+                                                    Click="PinTopSite_Click">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                                          Glyph="{x:Bind PinGlyph, Mode=OneWay}"
+                                                          FontSize="10"
+                                                          Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                            </Button>
+                                            <Button Width="24"
+                                                    Height="24"
+                                                    Padding="0"
+                                                    Background="Transparent"
+                                                    BorderThickness="0"
+                                                    Tag="{x:Bind}"
+                                                    ToolTipService.ToolTip="{x:Bind EditTooltip, Mode=OneWay}"
+                                                    Click="EditTopSite_Click">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                                          Glyph="&#xE70F;"
+                                                          FontSize="10"
+                                                          Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                            </Button>
+                                            <Button Width="24"
+                                                    Height="24"
+                                                    Padding="0"
+                                                    Background="Transparent"
+                                                    BorderThickness="0"
+                                                    Tag="{x:Bind}"
+                                                    ToolTipService.ToolTip="{x:Bind RemoveTooltip, Mode=OneWay}"
+                                                    Click="RemoveTopSite_Click">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                                          Glyph="&#xE711;"
+                                                          FontSize="10"
+                                                          Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                            </Button>
+                                        </StackPanel>
+
+                                        <!-- Pinned Indicator Dot/Icon on Top-Left -->
+                                        <FontIcon Grid.Row="0"
+                                                  FontFamily="{StaticResource EdgeIconFont}"
+                                                  Glyph="&#xE718;"
+                                                  FontSize="10"
+                                                  Foreground="#0078D7"
+                                                  HorizontalAlignment="Left"
+                                                  VerticalAlignment="Top"
+                                                  Margin="6,6,0,0"
+                                                  Visibility="{x:Bind IsPinned, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+
+                                        <!-- Bottom Label Strip -->
+                                        <Border Grid.Row="1"
+                                                BorderBrush="{ThemeResource EdgeCardBorderBrush}"
+                                                BorderThickness="0,1,0,0"
+                                                Padding="10,0">
+                                            <TextBlock Text="{x:Bind Title, Mode=OneWay}"
+                                                       FontSize="12"
+                                                       Foreground="{ThemeResource EdgePrimaryTextBrush}"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       MaxLines="1" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </GridView.ItemTemplate>
+                    </GridView>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Modal Overlay for Adding / Editing a Top Site -->
+        <Grid x:Name="EditSiteModal"
+              Visibility="Collapsed"
+              Background="#66000000"
+              Canvas.ZIndex="20">
+            <Border Width="380"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    Background="{ThemeResource EdgeFlyoutBackgroundBrush}"
+                    BorderBrush="#0078D7"
+                    BorderThickness="1"
+                    Padding="20">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="ModalTitleText"
+                               Text="Adicionar um site"
+                               FontSize="18"
+                               FontWeight="SemiLight"
+                               Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                    <TextBox x:Name="SiteTitleInput"
+                             Header="Título"
+                             PlaceholderText="Ex.: Wikipédia" />
+                    <TextBox x:Name="SiteUrlInput"
+                             Header="Endereço Web (URL)"
+                             PlaceholderText="https://exemplo.com" />
+                    <CheckBox x:Name="SitePinCheckBox"
+                              Content="Fixar nos Principais Sites"
+                              IsChecked="True" />
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                Spacing="8"
+                                Margin="0,8,0,0">
+                        <Button x:Name="ModalSaveSiteBtn"
+                                Content="Salvar"
+                                Style="{StaticResource EdgePrimaryPushButtonStyle}"
+                                Click="SaveTopSiteModal_Click" />
+                        <Button x:Name="ModalCancelSiteBtn"
+                                Content="Cancelar"
+                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                Click="CancelTopSiteModal_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

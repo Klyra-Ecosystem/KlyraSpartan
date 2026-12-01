@@ -1,0 +1,731 @@
+<UserControl
+    x:Class="Klyra_Remastered.Views.SettingsPane"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:Klyra_Remastered.Models"
+    xmlns:views="using:Klyra_Remastered.Views"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    d:DesignHeight="720"
+    d:DesignWidth="360">
+
+    <Border Width="360"
+            Background="{ThemeResource EdgePaneBackgroundBrush}"
+            BorderBrush="{ThemeResource EdgePaneBorderBrush}"
+            BorderThickness="1,0,0,0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="48" />
+                <RowDefinition Height="1" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Grid Grid.Row="0" Padding="18,0,8,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+                    <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                              Glyph="&#xE713;"
+                              FontSize="16"
+                              Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                    <TextBlock x:Name="SettingsHeaderTitleText"
+                               Text="Configurações"
+                               FontSize="18"
+                               FontWeight="SemiLight"
+                               Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                </StackPanel>
+                <Button x:Name="CloseSettingsHeaderButton"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Width="34"
+                        Height="34"
+                        Style="{StaticResource EdgeTabStripButtonStyle}"
+                        ToolTipService.ToolTip="Fechar configurações"
+                        Click="CloseSettings_Click">
+                    <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE711;" FontSize="12" />
+                </Button>
+            </Grid>
+
+            <Rectangle Grid.Row="1" Fill="{ThemeResource EdgeSeparatorBrush}" />
+
+            <ScrollViewer x:Name="SettingsScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel Padding="20,18,20,36" Spacing="20">
+
+                    <!-- ========================================================= -->
+                    <!-- 0. CONTA E SINCRONIZAÇÃO (EDGE LEGACY ACCOUNT SECTION)    -->
+                    <!-- ========================================================= -->
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Name="AccountSectionHeaderText"
+                                   Text="Conta e sincronização"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+
+                        <!-- Signed-Out State -->
+                        <Border x:Name="AccountSignedOutCard"
+                                Background="{ThemeResource EdgeCardBackgroundBrush}"
+                                BorderBrush="{ThemeResource EdgeCardBorderBrush}"
+                                BorderThickness="1"
+                                Padding="14">
+                            <StackPanel Spacing="10">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="38" Height="38" Background="{ThemeResource EdgeSubtleHoverBrush}" VerticalAlignment="Top">
+                                        <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                                  Glyph="&#xE77B;"
+                                                  FontSize="18"
+                                                  Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                    </Border>
+                                    <TextBlock x:Name="AccountSignedOutDescText"
+                                               Grid.Column="1"
+                                               Text="Entre com sua Klyra Account para sincronizar favoritos, guias separadas, histórico, preenchimento automático e configurações."
+                                               FontSize="12.5"
+                                               TextWrapping="Wrap"
+                                               Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="SignInSettingsBtn"
+                                            Content="Entrar"
+                                            MinWidth="96"
+                                            Style="{StaticResource EdgePrimaryPushButtonStyle}"
+                                            Click="SignInSettingsButton_Click" />
+                                    <Button x:Name="RegisterSettingsBtn"
+                                            Content="Criar conta"
+                                            MinWidth="104"
+                                            Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                            Click="RegisterSettingsButton_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Signed-In State -->
+                        <StackPanel x:Name="AccountSignedInPanel" Visibility="Collapsed" Spacing="12">
+                            <!-- Profile Summary Card with Clickable Circular Avatar -->
+                            <Border Background="{ThemeResource EdgeCardBackgroundBrush}"
+                                    BorderBrush="{ThemeResource EdgeCardBorderBrush}"
+                                    BorderThickness="1"
+                                    Padding="12">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- Clickable Avatar Circle (ImageBrush inside Ellipse + Camera Hover) -->
+                                        <Button x:Name="SettingsAvatarCircleButton"
+                                                Grid.Column="0"
+                                                Width="48"
+                                                Height="48"
+                                                Padding="0"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                ToolTipService.ToolTip="Alterar foto de perfil"
+                                                PointerEntered="SettingsAvatarButton_PointerEntered"
+                                                PointerExited="SettingsAvatarButton_PointerExited"
+                                                Click="ChangeAvatarSettingsButton_Click">
+                                            <Grid Width="46" Height="46">
+                                                <!-- Fallback Blue Circle + Initials -->
+                                                <Grid x:Name="SettingsAvatarFallbackGrid">
+                                                    <Ellipse Width="46" Height="46" Fill="#0078D7" />
+                                                    <TextBlock x:Name="SettingsAvatarInitialsText"
+                                                               Text="K"
+                                                               FontSize="16"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="White"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+
+                                                <!-- Synchronized User Photo (ImageBrush inside Ellipse) -->
+                                                <Ellipse x:Name="SettingsAvatarPhotoEllipse"
+                                                         Visibility="Collapsed"
+                                                         Width="46"
+                                                         Height="46">
+                                                    <Ellipse.Fill>
+                                                        <ImageBrush x:Name="SettingsAvatarImageBrush" Stretch="UniformToFill" />
+                                                    </Ellipse.Fill>
+                                                </Ellipse>
+
+                                                <!-- Subtle Camera Hover Overlay -->
+                                                <Grid x:Name="SettingsAvatarHoverOverlay"
+                                                      Opacity="0"
+                                                      IsHitTestVisible="False">
+                                                    <Ellipse Width="46" Height="46" Fill="#94000000" />
+                                                    <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                                              Glyph="&#xE722;"
+                                                              FontSize="15"
+                                                              Foreground="White"
+                                                              HorizontalAlignment="Center"
+                                                              VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Grid>
+                                        </Button>
+
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock x:Name="SettingsProfileNameText"
+                                                       Text="Usuário"
+                                                       FontSize="14"
+                                                       FontWeight="SemiBold"
+                                                       MaxLines="1"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                            <TextBlock x:Name="SettingsProfileEmailText"
+                                                       Text="email@exemplo.com"
+                                                       FontSize="12"
+                                                       MaxLines="1"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                                <HyperlinkButton x:Name="ChangeAvatarLinkButton"
+                                                                 Content="Alterar foto"
+                                                                 Padding="0"
+                                                                 FontSize="11.5"
+                                                                 Foreground="{ThemeResource EdgeLinkBrush}"
+                                                                 Click="ChangeAvatarSettingsButton_Click" />
+                                                <HyperlinkButton x:Name="RemoveAvatarLinkButton"
+                                                                 Visibility="Collapsed"
+                                                                 Content="Remover foto"
+                                                                 Padding="0"
+                                                                 FontSize="11.5"
+                                                                 Foreground="{ThemeResource EdgeLinkBrush}"
+                                                                 Click="RemoveAvatarSettingsButton_Click" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <views:Win10ProgressBar x:Name="SettingsSyncProgressBar"
+                                                            Visibility="Collapsed"
+                                                            IsIndeterminate="True"
+                                                            Height="3" />
+
+                                    <Grid>
+                                        <TextBlock x:Name="SettingsSyncStatusText"
+                                                   Text="Sincronização ativa"
+                                                   FontSize="11.5"
+                                                   VerticalAlignment="Center"
+                                                   MaxLines="1"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                        <HyperlinkButton x:Name="SyncNowLinkButton"
+                                                         Content="Sincronizar agora"
+                                                         Padding="0"
+                                                         FontSize="12"
+                                                         HorizontalAlignment="Right"
+                                                         Foreground="{ThemeResource EdgeLinkBrush}"
+                                                         Click="SyncNowLinkButton_Click" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Sync Master Toggle -->
+                            <ToggleSwitch x:Name="SyncMasterToggle"
+                                          Header="Sincronizar favoritos, guias separadas e configurações"
+                                          OnContent="Ativado"
+                                          OffContent="Desativado"
+                                          Toggled="SyncMasterToggle_Toggled" />
+
+                            <!-- Sync History & Autofill Toggle -->
+                            <ToggleSwitch x:Name="SyncHistoryAutofillToggle"
+                                          Header="Sincronizar histórico e preenchimento automático"
+                                          OnContent="Ativado"
+                                          OffContent="Desativado"
+                                          Toggled="SyncHistoryAutofillToggle_Toggled" />
+
+                            <!-- Recovery Email Management -->
+                            <StackPanel Spacing="6">
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock x:Name="RecoveryEmailLabelText"
+                                                   Text="E-mail de recuperação"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                        <TextBlock x:Name="CurrentRecoveryEmailText"
+                                                   Text="Nenhum configurado"
+                                                   FontSize="12"
+                                                   Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                    </StackPanel>
+                                    <HyperlinkButton x:Name="ChangeRecoveryLinkButton"
+                                                     Content="Alterar"
+                                                     Padding="0"
+                                                     FontSize="12"
+                                                     HorizontalAlignment="Right"
+                                                     VerticalAlignment="Center"
+                                                     Foreground="{ThemeResource EdgeLinkBrush}"
+                                                     Click="ToggleRecoveryEdit_Click" />
+                                </Grid>
+
+                                <Border x:Name="RecoveryEditPanel"
+                                        Visibility="Collapsed"
+                                        Background="{ThemeResource EdgeCardBackgroundBrush}"
+                                        BorderBrush="{ThemeResource EdgeCardBorderBrush}"
+                                        BorderThickness="1"
+                                        Padding="12">
+                                    <StackPanel Spacing="8">
+                                        <TextBox x:Name="RecoveryEmailInput"
+                                                 Header="Novo e-mail de recuperação"
+                                                 PlaceholderText="recuperacao@exemplo.com"
+                                                 InputScope="EmailSmtpAddress" />
+                                        <PasswordBox x:Name="RecoveryCurrentPwdBox"
+                                                     Header="Senha atual (obrigatória)"
+                                                     PlaceholderText="Digite sua senha atual" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button x:Name="SaveRecoveryBtn"
+                                                    Content="Salvar"
+                                                    MinWidth="84"
+                                                    Style="{StaticResource EdgePrimaryPushButtonStyle}"
+                                                    Click="SaveRecoveryEmail_Click" />
+                                            <Button x:Name="CancelRecoveryBtn"
+                                                    Content="Cancelar"
+                                                    MinWidth="84"
+                                                    Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                    Click="CancelRecoveryEdit_Click" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Two-Factor Authentication (2FA) Toggle -->
+                            <StackPanel Spacing="6">
+                                <ToggleSwitch x:Name="TwoFactorToggle"
+                                              Header="Verificação em duas etapas (2FA) por e-mail"
+                                              OnContent="Ativado"
+                                              OffContent="Desativado"
+                                              Toggled="TwoFactorToggle_Toggled" />
+
+                                <Border x:Name="TwoFactorConfirmPanel"
+                                        Visibility="Collapsed"
+                                        Background="{ThemeResource EdgeCardBackgroundBrush}"
+                                        BorderBrush="#0078D7"
+                                        BorderThickness="1"
+                                        Padding="12">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock x:Name="TwoFactorPromptLabel"
+                                                   Text="Confirme sua senha atual para alterar o 2FA:"
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                        <PasswordBox x:Name="TwoFactorCurrentPwdBox"
+                                                     PlaceholderText="Senha atual" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button x:Name="Confirm2FaBtn"
+                                                    Content="Confirmar"
+                                                    MinWidth="90"
+                                                    Style="{StaticResource EdgePrimaryPushButtonStyle}"
+                                                    Click="ConfirmTwoFactorChange_Click" />
+                                            <Button x:Name="Cancel2FaChangeBtn"
+                                                    Content="Cancelar"
+                                                    MinWidth="84"
+                                                    Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                    Click="CancelTwoFactorChange_Click" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <TextBlock x:Name="AccountSecurityFeedbackText"
+                                       Visibility="Collapsed"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="#0078D7" />
+
+                            <!-- Portal Link + Sign Out + Clear Cloud Data + Delete Account -->
+                            <HyperlinkButton x:Name="OpenWebPortalLinkButton"
+                                             Content="Gerenciar no Portal Web"
+                                             Padding="0"
+                                             FontSize="12.5"
+                                             Foreground="{ThemeResource EdgeLinkBrush}"
+                                             Click="OpenWebPortal_Click" />
+
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="SignOutSettingsBtn"
+                                            Content="Sair"
+                                            MinWidth="92"
+                                            Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                            Click="SignOutButton_Click" />
+                                    <Button x:Name="ClearCloudDataBtn"
+                                            Content="Limpar dados da nuvem"
+                                            MinWidth="168"
+                                            Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                            Click="PromptClearCloudSync_Click" />
+                                </StackPanel>
+
+                                <Button x:Name="DeleteAccountBtn"
+                                        Content="Excluir conta"
+                                        HorizontalAlignment="Left"
+                                        MinWidth="118"
+                                        Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                        Click="PromptDeleteAccount_Click" />
+                            </StackPanel>
+
+                            <!-- Double Confirmation Panel: Clear Cloud Sync Data (requires typing "yes") -->
+                            <Border x:Name="ClearCloudSyncConfirmPanel"
+                                    Visibility="Collapsed"
+                                    Background="{ThemeResource EdgeCardBackgroundBrush}"
+                                    BorderBrush="#D83B01"
+                                    BorderThickness="1"
+                                    Padding="12">
+                                <StackPanel Spacing="8">
+                                    <TextBlock x:Name="ClearCloudWarnText"
+                                               Text="Esta ação apagará permanentemente seus favoritos, guias separadas, configurações, histórico e preenchimentos automáticos salvos no Klyra Sync (seus dados locais serão mantidos). Não pode ser desfeita."
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                    <TextBox x:Name="ClearCloudConfirmTextBox"
+                                             Header="Digite &quot;yes&quot; para confirmar a limpeza da nuvem:"
+                                             PlaceholderText="yes"
+                                             TextChanged="ClearCloudConfirmTextBox_TextChanged" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="ConfirmClearCloudButton"
+                                                Content="Limpar nuvem"
+                                                IsEnabled="False"
+                                                Background="#C50F1F"
+                                                Foreground="White"
+                                                BorderBrush="#C50F1F"
+                                                BorderThickness="2"
+                                                Height="32"
+                                                Padding="12,4"
+                                                Click="ConfirmClearCloudSync_Click" />
+                                        <Button x:Name="CancelClearCloudBtn"
+                                                Content="Cancelar"
+                                                MinWidth="80"
+                                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                Click="CancelClearCloudSync_Click" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Double Confirmation Panel: Permanent Account Deletion (requires typing "yes") -->
+                            <Border x:Name="DeleteAccountConfirmPanel"
+                                    Visibility="Collapsed"
+                                    Background="{ThemeResource EdgeCardBackgroundBrush}"
+                                    BorderBrush="#C50F1F"
+                                    BorderThickness="1"
+                                    Padding="12">
+                                <StackPanel Spacing="8">
+                                    <TextBlock x:Name="DeleteAccountWarnText"
+                                               Text="Tem certeza? Esta ação exclui permanentemente sua Klyra Account, sessões e todos os dados sincronizados na nuvem. Não pode ser desfeita."
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                    <TextBox x:Name="DeleteAccountConfirmTextBox"
+                                             Header="Digite &quot;yes&quot; para confirmar a exclusão permanente:"
+                                             PlaceholderText="yes"
+                                             TextChanged="DeleteAccountConfirmTextBox_TextChanged" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="ConfirmPermanentDeleteButton"
+                                                Content="Excluir permanentemente"
+                                                IsEnabled="False"
+                                                Background="#C50F1F"
+                                                Foreground="White"
+                                                BorderBrush="#C50F1F"
+                                                BorderThickness="2"
+                                                Height="32"
+                                                Padding="12,4"
+                                                Click="ConfirmPermanentDeleteAccount_Click" />
+                                        <Button x:Name="CancelDeleteAccountBtn"
+                                                Content="Cancelar"
+                                                MinWidth="80"
+                                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                Click="CancelPermanentDeleteAccount_Click" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" />
+
+                    <!-- 1. Idioma / Language + Escolher um tema -->
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="LanguageHeaderText"
+                                   Text="Idioma"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                        <ComboBox x:Name="LanguageComboBox"
+                                  HorizontalAlignment="Stretch"
+                                  SelectionChanged="LanguageComboBox_SelectionChanged">
+                            <ComboBoxItem x:Name="LangSystemItem" Content="Padrão do Windows (Automático)" Tag="system" />
+                            <ComboBoxItem x:Name="LangPtBrItem" Content="Português (Brasil)" Tag="pt-BR" />
+                            <ComboBoxItem x:Name="LangEnUsItem" Content="English" Tag="en-US" />
+                            <ComboBoxItem x:Name="LangEsEsItem" Content="Español" Tag="es-ES" />
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="ThemeHeaderText"
+                                   Text="Escolher um tema"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                        <ComboBox x:Name="ThemeComboBox"
+                                  HorizontalAlignment="Stretch"
+                                  SelectionChanged="ThemeComboBox_SelectionChanged">
+                            <ComboBoxItem x:Name="ThemeLightItem" Content="Claro" />
+                            <ComboBoxItem x:Name="ThemeDarkItem" Content="Escuro" />
+                        </ComboBox>
+                    </StackPanel>
+
+                    <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" />
+
+                    <!-- 2. Abrir o navegador com -->
+                    <StackPanel Spacing="8">
+                        <TextBlock x:Name="OpenWithHeaderText"
+                                   Text="Abrir o Klyra Spartan com"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                        <ComboBox x:Name="OpenWithComboBox"
+                                  HorizontalAlignment="Stretch"
+                                  SelectionChanged="OpenWithComboBox_SelectionChanged">
+                            <ComboBoxItem x:Name="OpenNewTabItem" Content="Página de nova guia" />
+                            <ComboBoxItem x:Name="OpenHomePageItem" Content="Página inicial" />
+                        </ComboBox>
+                    </StackPanel>
+
+                    <!-- 3. Página Inicial -->
+                    <StackPanel Spacing="8">
+                        <ToggleSwitch x:Name="ShowHomeButtonToggle"
+                                      Header="Mostrar o botão Página Inicial"
+                                      OnContent="Ativado"
+                                      OffContent="Desativado"
+                                      Toggled="ShowHomeButtonToggle_Toggled" />
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="HomePageUrlBox"
+                                     Grid.Column="0"
+                                     PlaceholderText="https://www.bing.com" />
+                            <Button x:Name="SaveHomePageBtn"
+                                    Grid.Column="1"
+                                    Content="Salvar"
+                                    MinWidth="72"
+                                    Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                    Click="SaveHomePageUrl_Click" />
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- 4. Favoritos -->
+                    <StackPanel Spacing="8">
+                        <ToggleSwitch x:Name="ShowFavoritesBarToggle"
+                                      Header="Mostrar a barra de favoritos"
+                                      OnContent="Ativado"
+                                      OffContent="Desativado"
+                                      Toggled="ShowFavoritesBarToggle_Toggled" />
+                    </StackPanel>
+
+                    <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" />
+
+                    <!-- 5. Preenchimento Automático de Formulários (Autofill) -->
+                    <StackPanel Spacing="10">
+                        <TextBlock x:Name="AutofillSectionHeaderText"
+                                   Text="Preenchimento automático (Formulários)"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+
+                        <ToggleSwitch x:Name="EnableFormAutofillToggle"
+                                      Header="Salvar e sugerir entradas de formulários"
+                                      OnContent="Ativado"
+                                      OffContent="Desativado"
+                                      Toggled="EnableFormAutofillToggle_Toggled" />
+
+                        <Button x:Name="ManageAutofillBtn"
+                                Content="Gerenciar entradas salvas"
+                                HorizontalAlignment="Left"
+                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                Click="ToggleManageAutofillPanel_Click" />
+
+                        <StackPanel x:Name="ManageAutofillPanel"
+                                    Visibility="Collapsed"
+                                    Spacing="10">
+                            <Grid>
+                                <HyperlinkButton x:Name="AddAutofillProfileLink"
+                                                 Content="+ Adicionar perfil"
+                                                 Padding="0"
+                                                 FontSize="12"
+                                                 Foreground="{ThemeResource EdgeLinkBrush}"
+                                                 Click="ToggleNewAutofillForm_Click" />
+                                <HyperlinkButton x:Name="DeleteAllAutofillLink"
+                                                 Content="Apagar todos"
+                                                 Padding="0"
+                                                 FontSize="12"
+                                                 HorizontalAlignment="Right"
+                                                 Foreground="{ThemeResource EdgeLinkBrush}"
+                                                 Click="ClearAllAutofillEntries_Click" />
+                            </Grid>
+
+                            <!-- Inline Add Autofill Entry Form -->
+                            <Border x:Name="AddAutofillEntryBox"
+                                    Visibility="Collapsed"
+                                    Background="{ThemeResource EdgeCardBackgroundBrush}"
+                                    BorderBrush="{ThemeResource EdgeCardBorderBrush}"
+                                    BorderThickness="1"
+                                    Padding="12">
+                                <StackPanel Spacing="6">
+                                    <TextBox x:Name="AfNameInput" Header="Nome completo" PlaceholderText="Ada Lovelace" />
+                                    <TextBox x:Name="AfEmailInput" Header="E-mail" PlaceholderText="ada@example.com" InputScope="EmailSmtpAddress" />
+                                    <TextBox x:Name="AfPhoneInput" Header="Telefone" PlaceholderText="+55 11 99999-0000" InputScope="TelephoneNumber" />
+                                    <TextBox x:Name="AfAddressInput" Header="Endereço" PlaceholderText="100 Main St" />
+                                    <TextBox x:Name="AfPostalInput" Header="CEP" PlaceholderText="01001-000" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                                        <Button x:Name="SaveAfEntryBtn"
+                                                Content="Salvar"
+                                                MinWidth="80"
+                                                Style="{StaticResource EdgePrimaryPushButtonStyle}"
+                                                Click="SaveNewAutofillEntry_Click" />
+                                        <Button x:Name="CancelAfEntryBtn"
+                                                Content="Cancelar"
+                                                MinWidth="80"
+                                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                Click="CancelNewAutofillEntry_Click" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock x:Name="AutofillEmptyHintText"
+                                       Text="Nenhuma informação de formulário salva."
+                                       FontSize="12"
+                                       Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+
+                            <ItemsControl x:Name="AutofillEntriesItemsControl">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:AutofillEntry">
+                                        <Border Background="{ThemeResource EdgeCardBackgroundBrush}"
+                                                BorderBrush="{ThemeResource EdgeCardBorderBrush}"
+                                                BorderThickness="1"
+                                                Padding="10,8"
+                                                Margin="0,0,0,6">
+                                            <Grid ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="28" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Spacing="2">
+                                                    <TextBlock Text="{x:Bind PrimaryLabel}"
+                                                               FontSize="12.5"
+                                                               FontWeight="SemiBold"
+                                                               MaxLines="1"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                                    <TextBlock Text="{x:Bind SecondaryLabel}"
+                                                               FontSize="11"
+                                                               MaxLines="2"
+                                                               TextWrapping="Wrap"
+                                                               Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                                </StackPanel>
+                                                <Button Grid.Column="1"
+                                                        Width="26"
+                                                        Height="26"
+                                                        Padding="0"
+                                                        Background="Transparent"
+                                                        BorderThickness="0"
+                                                        Tag="{x:Bind}"
+                                                        ToolTipService.ToolTip="Excluir item salvo"
+                                                        Click="DeleteSingleAutofillEntry_Click">
+                                                    <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                                              Glyph="&#xE711;"
+                                                              FontSize="10"
+                                                              Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" />
+
+                    <!-- 6. Motor de busca padrão -->
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="SearchEngineHeaderText"
+                                   Text="Pesquisar na barra de endereços com"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                        <ComboBox x:Name="SearchEngineComboBox"
+                                  HorizontalAlignment="Stretch"
+                                  SelectionChanged="SearchEngineComboBox_SelectionChanged">
+                            <ComboBoxItem x:Name="SearchEngineBingItem" Content="Bing (padrão)" />
+                            <ComboBoxItem Content="Google" />
+                            <ComboBoxItem Content="DuckDuckGo" />
+                        </ComboBox>
+                    </StackPanel>
+
+                    <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" />
+
+                    <!-- 7. Limpar dados de navegação -->
+                    <StackPanel Spacing="10">
+                        <TextBlock x:Name="ClearDataSectionHeaderText"
+                                   Text="Limpar dados de navegação"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+
+                        <Button x:Name="ToggleClearOptionsButton"
+                                Content="Escolher o que limpar"
+                                HorizontalAlignment="Left"
+                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                Click="ToggleClearOptionsButton_Click" />
+
+                        <StackPanel x:Name="ClearOptionsPanel"
+                                    Visibility="Collapsed"
+                                    Spacing="6"
+                                    Padding="4,4,0,4">
+                            <CheckBox x:Name="ClearHistoryCheck" Content="Histórico de navegação" IsChecked="True" />
+                            <CheckBox x:Name="ClearCookiesCheck" Content="Cookies e dados de sites salvos" IsChecked="False" />
+                            <CheckBox x:Name="ClearCacheCheck" Content="Dados e arquivos em cache" IsChecked="True" />
+                            <CheckBox x:Name="ClearDownloadsCheck" Content="Histórico de downloads" IsChecked="True" />
+                            <CheckBox x:Name="ClearSetAsideCheck" Content="Guias que separei" IsChecked="False" />
+                            <CheckBox x:Name="ClearAutofillCheck" Content="Dados de formulários (Autofill)" IsChecked="False" />
+
+                            <Button x:Name="ExecuteClearButton"
+                                    Content="Limpar"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,8,0,0"
+                                    Style="{StaticResource EdgePrimaryPushButtonStyle}"
+                                    Click="ExecuteClearButton_Click" />
+
+                            <TextBlock x:Name="ClearStatusText"
+                                       Visibility="Collapsed"
+                                       Text="Tudo limpo!"
+                                       FontSize="13"
+                                       Foreground="#107C10"
+                                       Margin="0,4,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" />
+
+                    <!-- Sobre -->
+                    <StackPanel Spacing="4">
+                        <TextBlock x:Name="AboutSectionHeaderText"
+                                   Text="Sobre este aplicativo"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                        <TextBlock x:Name="AboutVersionText"
+                                   Text="Klyra Spartan 1.0.0.0"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                        <TextBlock x:Name="AboutDescriptionText"
+                                   Text="Interface inspirada no Microsoft Edge Legacy (1709–20H2) sobre motor Microsoft Edge WebView2 • Integrado ao Klyra Account &amp; Sync."
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</UserControl>

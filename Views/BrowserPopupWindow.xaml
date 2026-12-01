@@ -1,0 +1,188 @@
+<UserControl
+    x:Class="Klyra_Remastered.Views.BrowserPopupWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+    xmlns:views="using:Klyra_Remastered.Views"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Width="520"
+    Height="640"
+    PointerPressed="RootPopup_PointerPressed">
+
+    <!-- Classic Windows 10 Sharp Rectangular Popup Window with #0078D7 Accent Frame -->
+    <Grid>
+        <!-- Subtle outer drop-shadow border -->
+        <Border Margin="-3,-2,-5,-6"
+                Background="#26000000"
+                IsHitTestVisible="False" />
+
+        <Border Background="{ThemeResource EdgeToolbarBackgroundBrush}"
+                BorderBrush="#0078D7"
+                BorderThickness="1"
+                CornerRadius="0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <!-- Row 0: Draggable Windows 10 Popup Title Bar -->
+                    <RowDefinition Height="32" />
+                    <!-- Row 1: Read-Only SSL Padlock + URL Bar -->
+                    <RowDefinition Height="28" />
+                    <!-- Row 2: Live WebView2 Content (shares CoreWebView2Environment & cookies) -->
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Row 0: Title Bar -->
+                <Grid Grid.Row="0"
+                      Background="{ThemeResource EdgePaneHeaderBackgroundBrush}"
+                      ManipulationMode="TranslateX,TranslateY"
+                      ManipulationDelta="TitleBar_ManipulationDelta">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="44" />
+                    </Grid.ColumnDefinitions>
+
+                    <Grid Grid.Column="0" Width="16" Height="16" Margin="10,0,8,0" VerticalAlignment="Center">
+                        <Image x:Name="PopupFaviconImage"
+                               Width="16"
+                               Height="16"
+                               Stretch="Uniform"
+                               Visibility="Collapsed" />
+                        <FontIcon x:Name="PopupDefaultGlyph"
+                                  FontFamily="{StaticResource EdgeIconFont}"
+                                  Glyph="&#xE774;"
+                                  FontSize="13"
+                                  Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                    </Grid>
+
+                    <TextBlock x:Name="PopupTitleText"
+                               Grid.Column="1"
+                               Text="Carregando..."
+                               FontSize="12"
+                               VerticalAlignment="Center"
+                               MaxLines="1"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+
+                    <Button x:Name="PopupOpenInTabButton"
+                            Grid.Column="2"
+                            Width="34"
+                            Height="32"
+                            Style="{StaticResource EdgeTabStripButtonStyle}"
+                            ToolTipService.ToolTip="Abrir em uma nova guia"
+                            Click="OpenInTabButton_Click">
+                        <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE8A7;" FontSize="12" />
+                    </Button>
+
+                    <Button x:Name="PopupCloseButton"
+                            Grid.Column="3"
+                            Width="44"
+                            Height="32"
+                            Padding="0"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            CornerRadius="0"
+                            ToolTipService.ToolTip="Fechar janela"
+                            PointerEntered="PopupCloseButton_PointerEntered"
+                            PointerExited="PopupCloseButton_PointerExited"
+                            Click="CloseButton_Click">
+                        <FontIcon x:Name="PopupCloseIcon"
+                                  FontFamily="{StaticResource EdgeIconFont}"
+                                  Glyph="&#xE711;"
+                                  FontSize="10.5"
+                                  Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                    </Button>
+                </Grid>
+
+                <!-- Row 1: Read-Only SSL + URL Strip -->
+                <Border Grid.Row="1"
+                        Background="{ThemeResource EdgeAddressBarBackgroundBrush}"
+                        BorderBrush="{ThemeResource EdgeToolbarBottomBorderBrush}"
+                        BorderThickness="0,1,0,1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <FontIcon x:Name="PopupSslIcon"
+                                  Grid.Column="0"
+                                  FontFamily="{StaticResource EdgeIconFont}"
+                                  Glyph="&#xE72E;"
+                                  FontSize="12"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  Foreground="#107C10" />
+
+                        <TextBlock x:Name="PopupUrlText"
+                                   Grid.Column="1"
+                                   Text="about:blank"
+                                   FontSize="12"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,10,1"
+                                   MaxLines="1"
+                                   TextTrimming="CharacterEllipsis"
+                                   IsTextSelectionEnabled="True"
+                                   Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+
+                        <views:Win10ProgressBar x:Name="PopupLoadingBar"
+                                                Grid.ColumnSpan="2"
+                                                Height="2.5"
+                                                VerticalAlignment="Bottom"
+                                                IsIndeterminate="True"
+                                                Visibility="Collapsed" />
+                    </Grid>
+                </Border>
+
+                <!-- Row 2: WebView2 + Error Overlay + Link Status Label + Bottom-Right Resize Grip -->
+                <Grid Grid.Row="2">
+                    <muxc:WebView2 x:Name="PopupWebView"
+                                   HorizontalAlignment="Stretch"
+                                   VerticalAlignment="Stretch" />
+
+                    <views:ErrorPageOverlay x:Name="PopupErrorOverlay"
+                                            Visibility="Collapsed" />
+
+                    <Border x:Name="PopupStatusLinkBorder"
+                            Visibility="Collapsed"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Bottom"
+                            MaxWidth="400"
+                            Padding="8,3"
+                            Background="{ThemeResource EdgeToolbarBackgroundBrush}"
+                            BorderBrush="{ThemeResource EdgeToolbarBottomBorderBrush}"
+                            BorderThickness="0,1,1,0"
+                            IsHitTestVisible="False">
+                        <TextBlock x:Name="PopupStatusLinkText"
+                                   FontSize="11.5"
+                                   MaxLines="1"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                    </Border>
+
+                    <!-- Resize Corner Grip -->
+                    <Border x:Name="PopupResizeGrip"
+                            Width="16"
+                            Height="16"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            Background="#01000000"
+                            ToolTipService.ToolTip="Redimensionar janela"
+                            ManipulationMode="TranslateX,TranslateY"
+                            ManipulationDelta="ResizeGrip_ManipulationDelta">
+                        <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                  Glyph="&#xE76F;"
+                                  FontSize="10"
+                                  HorizontalAlignment="Right"
+                                  VerticalAlignment="Bottom"
+                                  Opacity="0.55"
+                                  Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                    </Border>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
+

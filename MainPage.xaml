@@ -1,0 +1,1669 @@
+﻿<Page
+    x:Class="Klyra_Remastered.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Klyra_Remastered"
+    xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+    xmlns:helpers="using:Klyra_Remastered.Helpers"
+    xmlns:models="using:Klyra_Remastered.Models"
+    xmlns:views="using:Klyra_Remastered.Views"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Background="{ThemeResource EdgeToolbarBackgroundBrush}">
+
+    <Page.Resources>
+        <helpers:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <helpers:InverseBoolToVisibilityConverter x:Key="InvBoolToVis" />
+    </Page.Resources>
+
+    <Grid x:Name="RootBrowserGrid">
+        <Grid.RowDefinitions>
+            <!-- Row 0: Acrylic TitleBar + Set Tabs Aside + Rectangular Tab Strip + '+' -->
+            <RowDefinition Height="34" />
+            <!-- Row 1: Main Edge Legacy Navigation Toolbar -->
+            <RowDefinition Height="42" />
+            <!-- Row 2: Contextual Sub-Bars (Favorites Bar / Reading View Bar / Find on Page Bar) -->
+            <RowDefinition Height="Auto" />
+            <!-- Row 3: WebView2 Content + Hub/Settings SplitView + Set-Aside & WebNotes Overlays -->
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ======================================================================= -->
+        <!-- ROW 0: ACRYLIC TITLE BAR & TAB STRIP (PIXEL-PERFECT EDGE LEGACY)        -->
+        <!-- ======================================================================= -->
+        <Grid x:Name="TopTitleBarGrid"
+              Grid.Row="0"
+              Background="{ThemeResource EdgeTitleBarAcrylicBrush}"
+              SizeChanged="TopTitleBarGrid_SizeChanged">
+            <Grid.ColumnDefinitions>
+                <!-- Col 0: InPrivate Badge (when active) + Set Aside Buttons -->
+                <ColumnDefinition Width="Auto" />
+                <!-- Col 1: Locked Scrollable Tab Strip + Fixed '+' + Draggable TitleBar Space -->
+                <ColumnDefinition Width="*" />
+                <!-- Col 2: Recently Closed Tabs Down-Chevron ('⌄') immediately left of Minimize -->
+                <ColumnDefinition Width="Auto" />
+                <!-- Col 3: Reserved space for Windows 10 Minimize / Maximize / Close caption buttons -->
+                <ColumnDefinition x:Name="CaptionButtonsReservedColumn" Width="138" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Top-Left Controls: [InPrivate] + Guias que você separou + Separar estas guias -->
+            <StackPanel x:Name="LeftTitleButtonsPanel"
+                        Grid.Column="0"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Stretch">
+
+                <!-- InPrivate Pill Badge (Edge Legacy iconic blue/dark badge) -->
+                <Border x:Name="InPrivateTitleBadge"
+                        Visibility="Collapsed"
+                        Background="#0078D7"
+                        Padding="10,0"
+                        Margin="4,4,4,4"
+                        VerticalAlignment="Stretch">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+                        <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                  Glyph="&#xE727;"
+                                  FontSize="12"
+                                  Foreground="White" />
+                        <TextBlock Text="InPrivate"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="White"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 1. Guias que você separou (Tabs you've set aside) -->
+                <Button x:Name="ShowSetAsideButton"
+                        Width="38"
+                        Height="34"
+                        Style="{StaticResource EdgeTabStripButtonStyle}"
+                        ToolTipService.ToolTip="Guias que você separou"
+                        Click="ShowSetAsideButton_Click">
+                    <Grid Width="20" Height="20">
+                        <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                  Glyph="&#xE8B9;"
+                                  FontSize="14"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                        <Ellipse x:Name="SetAsideActiveBadgeDot"
+                                 Width="7"
+                                 Height="7"
+                                 Fill="#0078D7"
+                                 HorizontalAlignment="Right"
+                                 VerticalAlignment="Bottom"
+                                 Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+
+                <!-- 2. Separar estas guias (Set these tabs aside) -->
+                <Button x:Name="SweepCurrentTabsButton"
+                        Width="38"
+                        Height="34"
+                        Style="{StaticResource EdgeTabStripButtonStyle}"
+                        ToolTipService.ToolTip="Separar estas guias"
+                        Click="SweepCurrentTabsButton_Click">
+                    <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                              Glyph="&#xE8A0;"
+                              FontSize="14" />
+                </Button>
+
+                <Rectangle Width="1"
+                           Height="18"
+                           VerticalAlignment="Center"
+                           Fill="{ThemeResource EdgeTabDividerBrush}"
+                           Margin="2,0,0,0" />
+            </StackPanel>
+
+            <!-- Middle Area: [<] + Scrollable Tabs + [>] + Locked '+' Button + Window Drag Region -->
+            <Grid x:Name="TabsAndDragHostGrid"
+                  Grid.Column="1"
+                  SizeChanged="TabsAndDragHostGrid_SizeChanged">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" MinWidth="44" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Overflow Scroll Left ('<') -->
+                <Button x:Name="TabScrollLeftButton"
+                        Grid.Column="0"
+                        Visibility="Collapsed"
+                        Width="26"
+                        Height="34"
+                        Style="{StaticResource EdgeTabStripButtonStyle}"
+                        ToolTipService.ToolTip="Rolar guias para a esquerda"
+                        Click="TabScrollLeftButton_Click">
+                    <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE76B;" FontSize="11" />
+                </Button>
+
+                <!-- Horizontal ScrollViewer capped to MaxWidth so '+' NEVER disappears -->
+                <ScrollViewer x:Name="TabsScrollViewer"
+                              Grid.Column="1"
+                              HorizontalScrollMode="Enabled"
+                              HorizontalScrollBarVisibility="Hidden"
+                              VerticalScrollMode="Disabled"
+                              VerticalScrollBarVisibility="Disabled"
+                              PointerWheelChanged="TabsScrollViewer_PointerWheelChanged"
+                              ViewChanged="TabsScrollViewer_ViewChanged">
+                    <!-- Rectangular Windows 10 Tabs (Clipped at bottom edge so slide-up/down emerges cleanly) -->
+                    <ItemsControl x:Name="TabsItemsControl">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:BrowserTabItem">
+                                <Grid Width="{x:Bind TabWidth, Mode=OneWay}"
+                                      MinWidth="38"
+                                      Height="34"
+                                      Loaded="TabOuterItemGrid_Loaded"
+                                      PointerEntered="TabItem_PointerEntered"
+                                      PointerMoved="TabItem_PointerMoved"
+                                      PointerExited="TabItem_PointerExited"
+                                      RightTapped="TabItem_RightTapped"
+                                      PointerPressed="TabItem_PointerPressed"
+                                      Tag="{x:Bind}">
+                                    <Grid.Clip>
+                                        <RectangleGeometry Rect="0,0,400,34" />
+                                    </Grid.Clip>
+                                    <Grid.ContextFlyout>
+                                        <MenuFlyout Opening="TabContextMenu_Opening">
+                                            <MenuFlyoutItem Text="Nova guia" Click="ContextNewTab_Click" />
+                                            <MenuFlyoutItem Text="Reabrir guia fechada" Click="ContextReopenClosedTab_Click" />
+                                            <MenuFlyoutItem Text="Duplicar" Tag="{x:Bind}" Click="ContextDuplicateTab_Click" />
+                                            <MenuFlyoutItem Text="Fixar / Desafixar guia" Tag="{x:Bind}" Click="ContextPinTab_Click" />
+                                            <MenuFlyoutSeparator />
+                                            <MenuFlyoutItem Text="Atualizar tudo" Click="ContextRefreshAllTabs_Click" />
+                                            <MenuFlyoutItem Text="Adicionar guias aos favoritos" Click="ContextFavoriteAllTabs_Click" />
+                                            <MenuFlyoutSeparator />
+                                            <MenuFlyoutItem Text="Fechar guia" Tag="{x:Bind}" Click="ContextCloseTab_Click" />
+                                            <MenuFlyoutItem Text="Fechar outras guias" Tag="{x:Bind}" Click="ContextCloseOtherTabs_Click" />
+                                            <MenuFlyoutItem Text="Fechar guias à direita" Tag="{x:Bind}" Click="ContextCloseTabsToRight_Click" />
+                                        </MenuFlyout>
+                                    </Grid.ContextFlyout>
+
+                                    <!-- Animated Tab Inner Container (Slide-Up ONLY on new tab open, Slide-Down on close) -->
+                                    <Grid x:Name="TabAnimatableContent"
+                                          Tag="{x:Bind}"
+                                          Loaded="TabAnimatableContent_Loaded">
+                                        <Grid.RenderTransform>
+                                            <TranslateTransform Y="0" />
+                                        </Grid.RenderTransform>
+
+                                        <!-- Inactive Tab Surface -->
+                                        <Border Background="Transparent"
+                                                Visibility="{x:Bind IsSelected, Mode=OneWay, Converter={StaticResource InvBoolToVis}}">
+                                            <Rectangle Width="1"
+                                                       Height="18"
+                                                       HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center"
+                                                       Fill="{ThemeResource EdgeTabDividerBrush}"
+                                                       Visibility="{x:Bind ShowRightDivider, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+                                        </Border>
+
+                                        <!-- Active Tab Surface (merges seamlessly into toolbar below) -->
+                                        <Border Background="{ThemeResource EdgeActiveTabBackgroundBrush}"
+                                                BorderBrush="{ThemeResource EdgeActiveTabBorderBrush}"
+                                                BorderThickness="1,1,1,0"
+                                                Margin="0,2,0,0"
+                                                Visibility="{x:Bind IsSelected, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+
+                                        <!-- Tab Content: Win10ProgressRing / Favicon + Title + Exclusive Active Close X -->
+                                        <Grid Padding="10,2,4,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="16" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- Windows 10 5-Spheres ProgressRing OR Favicon OR Default Tab Icon -->
+                                            <Grid Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center">
+                                                <views:Win10ProgressRing Width="15"
+                                                                         Height="15"
+                                                                         IsActive="{x:Bind IsLoading, Mode=OneWay}"
+                                                                         Visibility="{x:Bind IsLoading, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+                                                <Grid Visibility="{x:Bind IsLoading, Mode=OneWay, Converter={StaticResource InvBoolToVis}}">
+                                                    <Image Source="{x:Bind FaviconSource, Mode=OneWay}"
+                                                           Width="16"
+                                                           Height="16"
+                                                           Stretch="Uniform"
+                                                           Visibility="{x:Bind HasCustomFavicon, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+                                                    <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                                              Glyph="{x:Bind DefaultTabGlyph, Mode=OneWay}"
+                                                              FontSize="13"
+                                                              Foreground="{ThemeResource EdgeSecondaryTextBrush}"
+                                                              Visibility="{x:Bind HasCustomFavicon, Mode=OneWay, Converter={StaticResource InvBoolToVis}}" />
+                                                </Grid>
+                                            </Grid>
+
+                                            <!-- Tab Title (hidden when pinned or ultra-compact) -->
+                                            <TextBlock Grid.Column="1"
+                                                       Margin="7,0,4,0"
+                                                       Text="{x:Bind Title, Mode=OneWay}"
+                                                       FontSize="12"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{ThemeResource EdgePrimaryTextBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       MaxLines="1"
+                                                       Visibility="{x:Bind ShowTabTitle, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+
+                                            <!-- Close Tab Button ('X' — ONLY visible on active tab, turns #E81123 red on hover) -->
+                                            <Button Grid.Column="2"
+                                                    Margin="2,0,0,0"
+                                                    Tag="{x:Bind}"
+                                                    Style="{StaticResource EdgeTabCloseButtonStyle}"
+                                                    ToolTipService.ToolTip="{x:Bind CloseTabTooltip, Mode=OneWay}"
+                                                    Visibility="{x:Bind ShowCloseButton, Mode=OneWay, Converter={StaticResource BoolToVis}}"
+                                                    Click="CloseTabButton_Click">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                                          Glyph="&#xE711;"
+                                                          FontSize="10" />
+                                            </Button>
+                                        </Grid>
+                                    </Grid>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- Overflow Scroll Right ('>') -->
+                <Button x:Name="TabScrollRightButton"
+                        Grid.Column="2"
+                        Visibility="Collapsed"
+                        Width="26"
+                        Height="34"
+                        Style="{StaticResource EdgeTabStripButtonStyle}"
+                        ToolTipService.ToolTip="Rolar guias para a direita"
+                        Click="TabScrollRightButton_Click">
+                    <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE76C;" FontSize="11" />
+                </Button>
+
+                <!-- '+' New Tab Button ALWAYS fixed & visible immediately to the right of the tab strip -->
+                <Button x:Name="NewTabPlusButton"
+                        Grid.Column="3"
+                        Width="34"
+                        Height="34"
+                        Style="{StaticResource EdgeTabStripButtonStyle}"
+                        ToolTipService.ToolTip="Nova guia (Ctrl+T)"
+                        Click="NewTabPlusButton_Click">
+                    <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE710;" FontSize="12" />
+                </Button>
+
+                <!-- Native Window TitleBar Drag Region (strictly between '+' and '⌄', NEVER overlaps buttons) -->
+                <Grid x:Name="TitleBarDragRegion"
+                      Grid.Column="4"
+                      Background="Transparent" />
+            </Grid>
+
+            <!-- Down-Chevron ('⌄') for Recently Closed Tabs immediately left of Minimize ('_') -->
+            <Button x:Name="RecentlyClosedChevronButton"
+                    Grid.Column="2"
+                    Width="40"
+                    Height="34"
+                    Style="{StaticResource EdgeTabStripButtonStyle}"
+                    ToolTipService.ToolTip="Guias fechadas recentemente (Ctrl+Shift+T)">
+                <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE70D;" FontSize="12" />
+                <Button.Flyout>
+                    <Flyout x:Name="RecentlyClosedFlyout"
+                            Placement="BottomEdgeAlignedRight"
+                            FlyoutPresenterStyle="{StaticResource EdgeFlyoutPresenterStyle}"
+                            Opening="RecentlyClosedFlyout_Opening">
+                        <Grid Width="344">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="1" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!-- Header -->
+                            <Grid Grid.Row="0" Padding="14,11,14,10">
+                                <TextBlock x:Name="RecentlyClosedHeaderText"
+                                           Text="Guias fechadas recentemente"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"
+                                           Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                <TextBlock Text="Ctrl+Shift+T"
+                                           FontSize="11.5"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center"
+                                           Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                            </Grid>
+
+                            <Rectangle Grid.Row="1" Fill="{ThemeResource EdgeSeparatorBrush}" />
+
+                            <!-- Empty State -->
+                            <StackPanel x:Name="RecentlyClosedEmptyPanel"
+                                        Grid.Row="2"
+                                        Padding="20,26"
+                                        Spacing="8"
+                                        HorizontalAlignment="Center">
+                                <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                          Glyph="&#xE81C;"
+                                          FontSize="28"
+                                          HorizontalAlignment="Center"
+                                          Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                <TextBlock x:Name="RecentlyClosedEmptyLabel"
+                                           Text="Nenhuma guia fechada recentemente"
+                                           FontSize="12.5"
+                                           TextAlignment="Center"
+                                           Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                            </StackPanel>
+
+                            <!-- Scrollable Closed Tabs List (up to 30) -->
+                            <ListView x:Name="RecentlyClosedListView"
+                                      Grid.Row="2"
+                                      Visibility="Collapsed"
+                                      MaxHeight="340"
+                                      SelectionMode="None"
+                                      IsItemClickEnabled="True"
+                                      ItemClick="RecentlyClosedListView_ItemClick">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Padding" Value="14,7,14,7" />
+                                        <Setter Property="MinHeight" Value="42" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="models:RecentlyClosedTabItem">
+                                        <Grid ColumnSpacing="10" ToolTipService.ToolTip="{x:Bind Url}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="18" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                                          Glyph="&#xE774;"
+                                                          FontSize="13"
+                                                          Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                                <Image Source="{x:Bind FaviconImage}"
+                                                       Width="16"
+                                                       Height="16"
+                                                       Stretch="Uniform"
+                                                       Visibility="{x:Bind HasFavicon, Converter={StaticResource BoolToVis}}" />
+                                            </Grid>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                                <TextBlock Text="{x:Bind Title}"
+                                                           FontSize="13"
+                                                           MaxLines="1"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                                <TextBlock Text="{x:Bind MetaSubtitle, Mode=OneWay}"
+                                                           FontSize="11"
+                                                           MaxLines="1"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+
+                            <!-- Footer: Clear List -->
+                            <StackPanel x:Name="RecentlyClosedFooterPanel"
+                                        Grid.Row="3"
+                                        Visibility="Collapsed">
+                                <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" />
+                                <StackPanel Padding="0,4">
+                                    <Button Style="{StaticResource EdgeMenuRowButtonStyle}"
+                                            Click="ClearRecentlyClosedButton_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE74D;" FontSize="13" />
+                                            <TextBlock x:Name="RecentlyClosedClearLabel" Text="Limpar lista" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+        </Grid>
+
+        <!-- ======================================================================= -->
+        <!-- ROW 1: NAVIGATION TOOLBAR (PIXEL-PERFECT EDGE LEGACY)                   -->
+        <!-- ======================================================================= -->
+        <Border Grid.Row="1"
+                Background="{ThemeResource EdgeToolbarBackgroundBrush}"
+                BorderBrush="{ThemeResource EdgeToolbarBottomBorderBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <!-- Back, Forward, Refresh/Stop, Home -->
+                    <ColumnDefinition Width="Auto" />
+                    <!-- Rectangular Address / Search Bar -->
+                    <ColumnDefinition Width="*" />
+                    <!-- Hub, Add Notes, Share, Settings and more (...) -->
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Navigation Buttons with Windows 10 Reveal Highlight -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BackButton"
+                            Style="{StaticResource EdgeToolbarButtonStyle}"
+                            IsEnabled="False"
+                            ToolTipService.ToolTip="Voltar (Alt+Seta para a Esquerda)"
+                            Click="BackButton_Click">
+                        <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE72B;" FontSize="15" />
+                    </Button>
+
+                    <Button x:Name="ForwardButton"
+                            Style="{StaticResource EdgeToolbarButtonStyle}"
+                            IsEnabled="False"
+                            ToolTipService.ToolTip="Avançar (Alt+Seta para a Direita)"
+                            Click="ForwardButton_Click">
+                        <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE72A;" FontSize="15" />
+                    </Button>
+
+                    <Button x:Name="RefreshStopButton"
+                            Style="{StaticResource EdgeToolbarButtonStyle}"
+                            ToolTipService.ToolTip="Atualizar (F5)"
+                            Click="RefreshStopButton_Click">
+                        <FontIcon x:Name="RefreshStopIcon"
+                                  FontFamily="{StaticResource EdgeIconFont}"
+                                  Glyph="&#xE72C;"
+                                  FontSize="15" />
+                    </Button>
+
+                    <Button x:Name="HomeButton"
+                            Style="{StaticResource EdgeToolbarButtonStyle}"
+                            ToolTipService.ToolTip="Página Inicial"
+                            Click="HomeButton_Click">
+                        <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE80F;" FontSize="15" />
+                    </Button>
+                </StackPanel>
+
+                <!-- Center Rectangular Address Bar (32px height, dead-centered text + inline autocomplete) -->
+                <Border x:Name="AddressBarOuterBorder"
+                        Grid.Column="1"
+                        Height="32"
+                        Margin="6,0,8,0"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource EdgeAddressBarBackgroundBrush}"
+                        BorderBrush="{ThemeResource EdgeAddressBarBorderBrush}"
+                        BorderThickness="1"
+                        SizeChanged="AddressBarOuterBorder_SizeChanged">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="32" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- SSL Padlock Button -->
+                        <Button x:Name="SslBadgeButton"
+                                Grid.Column="0"
+                                Height="30"
+                                Style="{StaticResource EdgeAddressActionButtonStyle}"
+                                ToolTipService.ToolTip="Exibir informações do site">
+                            <FontIcon x:Name="SslBadgeIcon"
+                                      FontFamily="{StaticResource EdgeIconFont}"
+                                      Glyph="&#xE721;"
+                                      FontSize="13"
+                                      Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                            <Button.Flyout>
+                                <Flyout Placement="Bottom" FlyoutPresenterStyle="{StaticResource EdgeFlyoutPresenterStyle}">
+                                    <StackPanel Width="280" Padding="14" Spacing="6">
+                                        <TextBlock x:Name="SslFlyoutHostText"
+                                                   Text="Informações de segurança"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                        <TextBlock x:Name="SslFlyoutDetailText"
+                                                   Text="Pesquisar ou inserir endereço da Web."
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+
+                        <!-- Inline Ghost Autocomplete Preview behind AddressTextBox -->
+                        <TextBlock x:Name="AddressGhostTextBlock"
+                                   Grid.Column="1"
+                                   FontFamily="Segoe UI"
+                                   FontSize="14"
+                                   Padding="4,0,6,0"
+                                   Margin="0,0,0,1"
+                                   VerticalAlignment="Center"
+                                   IsHitTestVisible="False"
+                                   MaxLines="1"
+                                   TextTrimming="Clip">
+                            <Run x:Name="AddressGhostPrefixRun" Foreground="Transparent" /><Run x:Name="AddressGhostSuffixRun" Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                        </TextBlock>
+
+                        <!-- Centered Editable URL / Search Input -->
+                        <TextBox x:Name="AddressTextBox"
+                                 Grid.Column="1"
+                                 Style="{StaticResource EdgeBareCenteredTextBoxStyle}"
+                                 PlaceholderText="Pesquisar ou inserir endereço da Web"
+                                 Padding="4,0,6,0"
+                                 FontSize="14"
+                                 TextChanged="AddressTextBox_TextChanged"
+                                 PreviewKeyDown="AddressTextBox_PreviewKeyDown"
+                                 GotFocus="AddressTextBox_GotFocus"
+                                 LostFocus="AddressTextBox_LostFocus" />
+
+                        <!-- Integrated Reading View Button (Book Icon) -->
+                        <Button x:Name="ReadingViewButton"
+                                Grid.Column="2"
+                                Height="30"
+                                Style="{StaticResource EdgeAddressActionButtonStyle}"
+                                ToolTipService.ToolTip="Modo de leitura (Ctrl+Shift+R)"
+                                Click="ReadingViewButton_Click">
+                            <FontIcon x:Name="ReadingViewIcon"
+                                      FontFamily="{StaticResource EdgeIconFont}"
+                                      Glyph="&#xE736;"
+                                      FontSize="14" />
+                        </Button>
+
+                        <!-- Integrated Add to Favorites / Reading List Button (Star Icon) -->
+                        <Button x:Name="AddFavoriteStarButton"
+                                Grid.Column="3"
+                                Height="30"
+                                Style="{StaticResource EdgeAddressActionButtonStyle}"
+                                ToolTipService.ToolTip="Adicionar aos favoritos ou à lista de leitura (Ctrl+D)"
+                                Click="AddFavoriteStarButton_Click">
+                            <FontIcon x:Name="AddFavoriteStarIcon"
+                                      FontFamily="{StaticResource EdgeIconFont}"
+                                      Glyph="&#xE734;"
+                                      FontSize="14" />
+                            <Button.Flyout>
+                                <Flyout x:Name="AddFavoriteFlyout"
+                                        Placement="BottomEdgeAlignedRight"
+                                        FlyoutPresenterStyle="{StaticResource EdgeFlyoutPresenterStyle}">
+                                    <StackPanel Width="320" Padding="16" Spacing="12">
+                                        <!-- Dual Mode Selector: Favoritos | Lista de leitura -->
+                                        <Grid BorderBrush="{ThemeResource EdgeSeparatorBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <RadioButton x:Name="SaveAsFavoriteRadio"
+                                                         Grid.Column="0"
+                                                         Content="Favoritos"
+                                                         IsChecked="True"
+                                                         Checked="SaveTargetRadio_Checked" />
+                                            <RadioButton x:Name="SaveAsReadingListRadio"
+                                                         Grid.Column="1"
+                                                         Content="Lista de leitura"
+                                                         Checked="SaveTargetRadio_Checked" />
+                                        </Grid>
+
+                                        <TextBox x:Name="FavNameInput" Header="Nome" />
+
+                                        <StackPanel x:Name="FavoriteFolderOptionsPanel" Spacing="10">
+                                            <ComboBox x:Name="FavFolderCombo"
+                                                      Header="Salvar em"
+                                                      HorizontalAlignment="Stretch"
+                                                      SelectedIndex="0">
+                                                <ComboBoxItem x:Name="FavFolderDefaultItem" Content="Favoritos" />
+                                                <ComboBoxItem x:Name="FavFolderBarItem" Content="Barra de Favoritos" />
+                                                <ComboBoxItem x:Name="FavFolderWorkItem" Content="Trabalho e Estudo" />
+                                            </ComboBox>
+                                            <CheckBox x:Name="FavShowOnBarCheck"
+                                                      Content="Mostrar na Barra de Favoritos" />
+                                        </StackPanel>
+
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+                                            <Button x:Name="FavFlyoutAddBtn"
+                                                    Content="Adicionar"
+                                                    Style="{StaticResource EdgePrimaryPushButtonStyle}"
+                                                    Click="CommitAddFavoriteOrReadingList_Click" />
+                                            <Button x:Name="FavFlyoutCancelBtn"
+                                                    Content="Cancelar"
+                                                    Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                    Click="CancelAddFavoriteFlyout_Click" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- Right Action Buttons: Divider | Hub | Add Notes | Share | ... -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Rectangle Width="1"
+                               Height="20"
+                               Fill="{ThemeResource EdgeSeparatorBrush}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,2,0" />
+
+                    <!-- Hub Button (Favorites, Reading List, History, Downloads) -->
+                    <Button x:Name="HubToolbarButton"
+                            Style="{StaticResource EdgeToolbarButtonStyle}"
+                            ToolTipService.ToolTip="Hub (Favoritos, lista de leitura, histórico e downloads)"
+                            Click="HubToolbarButton_Click">
+                        <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xEA37;" FontSize="16" />
+                    </Button>
+
+                    <!-- Add Notes (Web Notes) -->
+                    <Button x:Name="WebNotesToolbarButton"
+                            Style="{StaticResource EdgeToolbarButtonStyle}"
+                            ToolTipService.ToolTip="Adicionar anotações"
+                            Click="WebNotesToolbarButton_Click">
+                        <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE929;" FontSize="16" />
+                    </Button>
+
+                    <!-- Share -->
+                    <Button x:Name="ShareToolbarButton"
+                            Style="{StaticResource EdgeToolbarButtonStyle}"
+                            ToolTipService.ToolTip="Compartilhar"
+                            Click="ShareToolbarButton_Click">
+                        <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE72D;" FontSize="16" />
+                    </Button>
+
+                    <!-- Klyra Account Profile & Sync Button -->
+                    <Button x:Name="AccountToolbarButton"
+                            Style="{StaticResource EdgeToolbarButtonStyle}"
+                            ToolTipService.ToolTip="Klyra Account e sincronização"
+                            Click="AccountToolbarButton_Click">
+                        <Grid Width="24" Height="24">
+                            <!-- Signed-out Contact glyph -->
+                            <FontIcon x:Name="AccountContactGlyph"
+                                      FontFamily="{StaticResource EdgeIconFont}"
+                                      Glyph="&#xE77B;"
+                                      FontSize="16"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                            <!-- Signed-in Fallback Circle + Initials -->
+                            <Grid x:Name="AccountAvatarCircle"
+                                  Visibility="Collapsed"
+                                  Width="24"
+                                  Height="24">
+                                <Ellipse Width="24" Height="24" Fill="#0078D7" />
+                                <TextBlock x:Name="AccountAvatarInitials"
+                                           Text="K"
+                                           FontSize="10.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="White"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                            <!-- Signed-in User Photo (ImageBrush inside Ellipse) -->
+                            <Ellipse x:Name="ToolbarAvatarPhotoEllipse"
+                                     Visibility="Collapsed"
+                                     Width="24"
+                                     Height="24">
+                                <Ellipse.Fill>
+                                    <ImageBrush x:Name="ToolbarAvatarImageBrush" Stretch="UniformToFill" />
+                                </Ellipse.Fill>
+                            </Ellipse>
+                        </Grid>
+                        <Button.Flyout>
+                            <Flyout x:Name="AccountProfileFlyout"
+                                    Placement="BottomEdgeAlignedRight"
+                                    FlyoutPresenterStyle="{StaticResource EdgeFlyoutPresenterStyle}">
+                                <Grid Width="336">
+                                    <!-- Signed-Out Flyout Card -->
+                                    <StackPanel x:Name="AccountFlyoutSignedOutPanel">
+                                        <StackPanel Padding="18,18,18,14" Spacing="14">
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Width="42" Height="42" Background="{ThemeResource EdgeSubtleHoverBrush}">
+                                                    <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                                              Glyph="&#xE77B;"
+                                                              FontSize="20"
+                                                              Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Spacing="3">
+                                                    <TextBlock x:Name="AccFlyoutSignedOutTitleText"
+                                                               Text="Sincronizar o Klyra Spartan"
+                                                               FontSize="15"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                                    <TextBlock x:Name="AccFlyoutSignedOutDescText"
+                                                               Text="Entre para manter seus favoritos, guias separadas, histórico e preenchimento automático sincronizados."
+                                                               FontSize="12"
+                                                               TextWrapping="Wrap"
+                                                               Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <StackPanel Spacing="8">
+                                                <Button x:Name="FlyoutSignInBtn"
+                                                        Content="Entrar com Klyra Account"
+                                                        HorizontalAlignment="Stretch"
+                                                        Style="{StaticResource EdgePrimaryPushButtonStyle}"
+                                                        Click="FlyoutSignInButton_Click" />
+                                                <Button x:Name="FlyoutCreateAccBtn"
+                                                        Content="Criar conta"
+                                                        HorizontalAlignment="Stretch"
+                                                        Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                        Click="FlyoutCreateAccountButton_Click" />
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" />
+
+                                        <StackPanel Padding="0,4">
+                                            <Button x:Name="FlyoutSignedOutCheckUpdatesButton"
+                                                    Style="{StaticResource EdgeMenuRowButtonStyle}"
+                                                    Click="FlyoutCheckUpdatesButton_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                                    <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE896;" FontSize="14" />
+                                                    <TextBlock x:Name="FlyoutSignedOutCheckUpdatesLabel"
+                                                               Text="Verificar se há atualizações do aplicativo"
+                                                               VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- Signed-In Flyout Card -->
+                                    <StackPanel x:Name="AccountFlyoutSignedInPanel" Visibility="Collapsed">
+                                        <StackPanel Padding="16,16,16,12" Spacing="10">
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <!-- Clickable Avatar Circle with Camera Hover -->
+                                                <Button x:Name="FlyoutAvatarCircleButton"
+                                                        Grid.Column="0"
+                                                        Width="48"
+                                                        Height="48"
+                                                        Padding="0"
+                                                        Background="Transparent"
+                                                        BorderThickness="0"
+                                                        ToolTipService.ToolTip="Alterar foto de perfil"
+                                                        PointerEntered="FlyoutAvatarButton_PointerEntered"
+                                                        PointerExited="FlyoutAvatarButton_PointerExited"
+                                                        Click="FlyoutChangeAvatar_Click">
+                                                    <Grid Width="46" Height="46">
+                                                        <Grid x:Name="FlyoutAvatarFallbackGrid">
+                                                            <Ellipse Width="46" Height="46" Fill="#0078D7" />
+                                                            <TextBlock x:Name="FlyoutAvatarInitialsText"
+                                                                       Text="K"
+                                                                       FontSize="16"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="White"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center" />
+                                                        </Grid>
+                                                        <Ellipse x:Name="FlyoutAvatarPhotoEllipse"
+                                                                 Visibility="Collapsed"
+                                                                 Width="46"
+                                                                 Height="46">
+                                                            <Ellipse.Fill>
+                                                                <ImageBrush x:Name="FlyoutAvatarImageBrush" Stretch="UniformToFill" />
+                                                            </Ellipse.Fill>
+                                                        </Ellipse>
+                                                        <Grid x:Name="FlyoutAvatarHoverOverlay"
+                                                              Opacity="0"
+                                                              IsHitTestVisible="False">
+                                                            <Ellipse Width="46" Height="46" Fill="#94000000" />
+                                                            <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                                                      Glyph="&#xE722;"
+                                                                      FontSize="15"
+                                                                      Foreground="White"
+                                                                      HorizontalAlignment="Center"
+                                                                      VerticalAlignment="Center" />
+                                                        </Grid>
+                                                    </Grid>
+                                                </Button>
+
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                                    <TextBlock x:Name="FlyoutDisplayNameText"
+                                                               Text="Usuário"
+                                                               FontSize="15"
+                                                               FontWeight="SemiBold"
+                                                               MaxLines="1"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                                    <TextBlock x:Name="FlyoutEmailText"
+                                                               Text="email@exemplo.com"
+                                                               FontSize="12"
+                                                               MaxLines="1"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <!-- Sync Status Row -->
+                                            <Border Background="{ThemeResource EdgeCardBackgroundBrush}"
+                                                    BorderBrush="{ThemeResource EdgeCardBorderBrush}"
+                                                    BorderThickness="1"
+                                                    Padding="10,7">
+                                                <StackPanel Spacing="5">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                                                  Glyph="&#xE895;"
+                                                                  FontSize="12"
+                                                                  Foreground="#0078D7"
+                                                                  VerticalAlignment="Center" />
+                                                        <TextBlock x:Name="FlyoutSyncStatusText"
+                                                                   Text="Sincronização ativa"
+                                                                   FontSize="12"
+                                                                   VerticalAlignment="Center"
+                                                                   MaxLines="1"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                                    </StackPanel>
+                                                    <views:Win10ProgressBar x:Name="FlyoutSyncProgressBar"
+                                                                            Visibility="Collapsed"
+                                                                            IsIndeterminate="True"
+                                                                            Height="3" />
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+
+                                        <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" />
+
+                                        <StackPanel Padding="0,4">
+                                            <Button Style="{StaticResource EdgeMenuRowButtonStyle}" Click="FlyoutSyncNowButton_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                                    <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE895;" FontSize="14" />
+                                                    <TextBlock x:Name="FlyoutSyncNowLabel" Text="Sincronizar agora" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Button Style="{StaticResource EdgeMenuRowButtonStyle}" Click="FlyoutAccountSettingsButton_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                                    <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE713;" FontSize="14" />
+                                                    <TextBlock x:Name="FlyoutAccountSettingsLabel" Text="Configurações da conta" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Button x:Name="FlyoutSignedInCheckUpdatesButton"
+                                                    Style="{StaticResource EdgeMenuRowButtonStyle}"
+                                                    Click="FlyoutCheckUpdatesButton_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                                    <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE896;" FontSize="14" />
+                                                    <TextBlock x:Name="FlyoutSignedInCheckUpdatesLabel"
+                                                               Text="Verificar se há atualizações do aplicativo"
+                                                               VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" Margin="12,4" />
+
+                                            <Button Style="{StaticResource EdgeMenuRowButtonStyle}" Click="FlyoutSignOutButton_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                                    <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xF3B1;" FontSize="14" />
+                                                    <TextBlock x:Name="FlyoutSignOutLabel" Text="Sair" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+
+                    <!-- '...' Settings and more -->
+                    <Button x:Name="MoreMenuButton"
+                            Style="{StaticResource EdgeToolbarButtonStyle}"
+                            ToolTipService.ToolTip="Configurações e mais (Alt+X)">
+                        <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE712;" FontSize="16" />
+                        <Button.Flyout>
+                            <Flyout x:Name="MoreActionsFlyout"
+                                    Placement="BottomEdgeAlignedRight"
+                                    FlyoutPresenterStyle="{StaticResource EdgeFlyoutPresenterStyle}">
+                                <StackPanel Width="296" Padding="0,4">
+                                    <!-- Nova guia -->
+                                    <Button Style="{StaticResource EdgeMenuRowButtonStyle}" Click="MenuNewTab_Click">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE710;" FontSize="14" />
+                                                <TextBlock x:Name="MenuNewTabLabel" Text="Nova guia" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Text="Ctrl+T" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                        </Grid>
+                                    </Button>
+
+                                    <!-- Nova janela -->
+                                    <Button Style="{StaticResource EdgeMenuRowButtonStyle}" Click="MenuNewWindow_Click">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE8A7;" FontSize="14" />
+                                                <TextBlock x:Name="MenuNewWindowLabel" Text="Nova janela" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Text="Ctrl+N" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                        </Grid>
+                                    </Button>
+
+                                    <!-- Nova janela InPrivate -->
+                                    <Button Style="{StaticResource EdgeMenuRowButtonStyle}" Click="MenuNewInPrivateWindow_Click">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE727;" FontSize="14" />
+                                                <TextBlock x:Name="MenuNewInPrivateLabel" Text="Nova janela InPrivate" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Text="Ctrl+Shift+P" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                        </Grid>
+                                    </Button>
+
+                                    <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" Margin="12,4" />
+
+                                    <!-- Zoom (- 100% +) -->
+                                    <Grid Height="38" Padding="12,0,8,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="12">
+                                            <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE71E;" FontSize="14" Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                            <TextBlock x:Name="MenuZoomLabel" Text="Zoom" FontSize="13" VerticalAlignment="Center" Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="2">
+                                            <Button x:Name="ZoomOutBtn"
+                                                    Width="32"
+                                                    Height="30"
+                                                    Style="{StaticResource EdgeTabStripButtonStyle}"
+                                                    ToolTipService.ToolTip="Reduzir zoom"
+                                                    Click="ZoomOutButton_Click">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE738;" FontSize="11" />
+                                            </Button>
+                                            <Button x:Name="ZoomResetButton"
+                                                    MinWidth="52"
+                                                    Height="30"
+                                                    Padding="6,0"
+                                                    Content="100%"
+                                                    FontSize="12"
+                                                    Style="{StaticResource EdgeTabStripButtonStyle}"
+                                                    ToolTipService.ToolTip="Redefinir zoom (100%)"
+                                                    Click="ZoomResetButton_Click" />
+                                            <Button x:Name="ZoomInBtn"
+                                                    Width="32"
+                                                    Height="30"
+                                                    Style="{StaticResource EdgeTabStripButtonStyle}"
+                                                    ToolTipService.ToolTip="Ampliar zoom"
+                                                    Click="ZoomInButton_Click">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE710;" FontSize="11" />
+                                            </Button>
+                                            <Button x:Name="FullScreenMenuBtn"
+                                                    Width="32"
+                                                    Height="30"
+                                                    Style="{StaticResource EdgeTabStripButtonStyle}"
+                                                    ToolTipService.ToolTip="Tela inteira (F11)"
+                                                    Click="ToggleFullScreenButton_Click">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE740;" FontSize="12" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" Margin="12,4" />
+
+                                    <!-- Favoritos (acima de Localizar na página) -->
+                                    <Button Style="{StaticResource EdgeMenuRowButtonStyle}" Click="MenuOpenFavorites_Click">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE734;" FontSize="14" />
+                                                <TextBlock x:Name="MenuFavoritesLabel" Text="Favoritos" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Text="Ctrl+I" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                        </Grid>
+                                    </Button>
+
+                                    <!-- Histórico (embaixo do botão Favoritos) -->
+                                    <Button Style="{StaticResource EdgeMenuRowButtonStyle}" Click="MenuOpenHistory_Click">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE81C;" FontSize="14" />
+                                                <TextBlock x:Name="MenuHistoryLabel" Text="Histórico" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Text="Ctrl+H" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                        </Grid>
+                                    </Button>
+
+                                    <!-- Localizar na página -->
+                                    <Button Style="{StaticResource EdgeMenuRowButtonStyle}" Click="MenuFindOnPage_Click">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE721;" FontSize="14" />
+                                                <TextBlock x:Name="MenuFindLabel" Text="Localizar na página" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Text="Ctrl+F" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                        </Grid>
+                                    </Button>
+
+                                    <!-- Imprimir -->
+                                    <Button Style="{StaticResource EdgeMenuRowButtonStyle}" Click="MenuPrint_Click">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE749;" FontSize="14" />
+                                                <TextBlock x:Name="MenuPrintLabel" Text="Imprimir" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Text="Ctrl+P" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                        </Grid>
+                                    </Button>
+
+                                    <!-- Fixar esta página no Iniciar -->
+                                    <Button Style="{StaticResource EdgeMenuRowButtonStyle}" Click="MenuPinToStart_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="12">
+                                            <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE718;" FontSize="14" />
+                                            <TextBlock x:Name="MenuPinStartLabel" Text="Fixar esta página no Iniciar" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" Margin="12,4" />
+
+                                    <!-- Downloads -->
+                                    <Button Style="{StaticResource EdgeMenuRowButtonStyle}" Click="MenuOpenDownloads_Click">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE896;" FontSize="14" />
+                                                <TextBlock x:Name="MenuDownloadsLabel" Text="Downloads" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Text="Ctrl+J" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                                        </Grid>
+                                    </Button>
+
+                                    <Rectangle Height="1" Fill="{ThemeResource EdgeSeparatorBrush}" Margin="12,4" />
+
+                                    <!-- Configurações -->
+                                    <Button Style="{StaticResource EdgeMenuRowButtonStyle}" Click="MenuOpenSettings_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="12">
+                                            <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE713;" FontSize="14" />
+                                            <TextBlock x:Name="MenuSettingsLabel" Text="Configurações" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+
+                <!-- Windows 10 Classic 5-Spheres Indeterminate Top Navigation Loading Bar -->
+                <views:Win10ProgressBar x:Name="ToolbarProgressBar"
+                                        Grid.ColumnSpan="3"
+                                        Height="3"
+                                        VerticalAlignment="Bottom"
+                                        IsIndeterminate="True"
+                                        Visibility="Collapsed" />
+            </Grid>
+        </Border>
+
+        <!-- ======================================================================= -->
+        <!-- ROW 2: CONTEXTUAL SUB-BARS (FAVORITES / READING VIEW / FIND ON PAGE)    -->
+        <!-- ======================================================================= -->
+        <StackPanel Grid.Row="2">
+            <!-- 1. Favorites Bar -->
+            <Border x:Name="FavoritesBarBorder"
+                    Visibility="Collapsed"
+                    Height="30"
+                    Background="{ThemeResource EdgeFavoritesBarBackgroundBrush}"
+                    BorderBrush="{ThemeResource EdgeToolbarBottomBorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="8,0">
+                <ScrollViewer HorizontalScrollBarVisibility="Hidden"
+                              HorizontalScrollMode="Enabled"
+                              VerticalScrollMode="Disabled">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
+                        <ItemsControl x:Name="FavoritesBarItemsControl">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:FavoriteItem">
+                                    <Button Height="26"
+                                            Padding="8,0"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            MaxWidth="180"
+                                            Tag="{x:Bind}"
+                                            Style="{StaticResource ButtonRevealStyle}"
+                                            ToolTipService.ToolTip="{x:Bind Url}"
+                                            Click="FavoritesBarItem_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                                                      Glyph="&#xE734;"
+                                                      FontSize="11"
+                                                      Foreground="#0078D7" />
+                                            <TextBlock Text="{x:Bind Title}"
+                                                       FontSize="12"
+                                                       Foreground="{ThemeResource EdgePrimaryTextBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       MaxLines="1" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock x:Name="FavoritesBarEmptyHint"
+                                   Text="Adicione sites à Barra de Favoritos usando o ícone ☆ na barra de endereços."
+                                   FontSize="12"
+                                   VerticalAlignment="Center"
+                                   Margin="6,0"
+                                   Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- 2. Reading View Style & Font Size Bar -->
+            <Border x:Name="ReadingViewToolbarBorder"
+                    Visibility="Collapsed"
+                    Height="36"
+                    Background="{ThemeResource EdgeToolbarBackgroundBrush}"
+                    BorderBrush="{ThemeResource EdgeToolbarBottomBorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="14,0">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="12">
+                        <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE736;" FontSize="14" Foreground="#0078D7" />
+                        <TextBlock x:Name="ReadingBarTitleText" Text="Modo de Leitura" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                        <Rectangle Width="1" Height="16" Fill="{ThemeResource EdgeSeparatorBrush}" />
+                        <TextBlock x:Name="ReadingBarThemeLabel" Text="Tema da página:" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                        <Button x:Name="ReadingLightBtn" Content="Claro" Height="26" Padding="10,0" Background="#FFFFFF" Foreground="#1F1F1F" BorderBrush="#B8B8B8" BorderThickness="1" Click="ReadingStyleLight_Click" />
+                        <Button x:Name="ReadingPaperBtn" Content="Papel" Height="26" Padding="10,0" Background="#F9F5E8" Foreground="#333333" BorderBrush="#C8C0A8" BorderThickness="1" Click="ReadingStylePaper_Click" />
+                        <Button x:Name="ReadingDarkBtn" Content="Escuro" Height="26" Padding="10,0" Background="#1F1F1F" Foreground="#EDEDED" BorderBrush="#555555" BorderThickness="1" Click="ReadingStyleDark_Click" />
+                        <Rectangle Width="1" Height="16" Fill="{ThemeResource EdgeSeparatorBrush}" />
+                        <TextBlock x:Name="ReadingBarTextSizeLabel" Text="Texto:" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                        <Button Content="A-" Width="34" Height="26" Padding="0" Style="{StaticResource EdgeTabStripButtonStyle}" Click="ReadingFontSmaller_Click" />
+                        <Button Content="A+" Width="34" Height="26" Padding="0" Style="{StaticResource EdgeTabStripButtonStyle}" Click="ReadingFontLarger_Click" />
+                    </StackPanel>
+
+                    <Button x:Name="ExitReadingViewBtn"
+                            Content="Sair do modo de leitura"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Height="26"
+                            Padding="10,0"
+                            Background="Transparent"
+                            Foreground="{ThemeResource EdgeLinkBrush}"
+                            BorderThickness="0"
+                            Click="ReadingViewButton_Click" />
+                </Grid>
+            </Border>
+
+            <!-- 3. Find on Page Bar (Localizar na página) -->
+            <Border x:Name="FindOnPageBarBorder"
+                    Visibility="Collapsed"
+                    Height="38"
+                    Background="{ThemeResource EdgeToolbarBackgroundBrush}"
+                    BorderBrush="{ThemeResource EdgeToolbarBottomBorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="12,0">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="260" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBox x:Name="FindQueryTextBox"
+                             Grid.Column="0"
+                             Height="28"
+                             MinHeight="0"
+                             Padding="8,3,8,4"
+                             VerticalAlignment="Center"
+                             PlaceholderText="Localizar na página"
+                             TextChanged="FindQueryTextBox_TextChanged"
+                             KeyDown="FindQueryTextBox_KeyDown" />
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
+                        <Button x:Name="FindPrevBtn"
+                                Width="30"
+                                Height="28"
+                                Style="{StaticResource EdgeTabStripButtonStyle}"
+                                ToolTipService.ToolTip="Anterior (Shift+Enter)"
+                                Click="FindPrevious_Click">
+                            <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE70E;" FontSize="12" />
+                        </Button>
+                        <Button x:Name="FindNextBtn"
+                                Width="30"
+                                Height="28"
+                                Style="{StaticResource EdgeTabStripButtonStyle}"
+                                ToolTipService.ToolTip="Próximo (Enter)"
+                                Click="FindNext_Click">
+                            <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE70D;" FontSize="12" />
+                        </Button>
+                    </StackPanel>
+
+                    <TextBlock x:Name="FindStatusText"
+                               Grid.Column="2"
+                               Text=""
+                               FontSize="12"
+                               VerticalAlignment="Center"
+                               Margin="6,0"
+                               Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+
+                    <Button x:Name="CloseFindBarBtn"
+                            Grid.Column="4"
+                            Width="30"
+                            Height="28"
+                            Style="{StaticResource EdgeTabStripButtonStyle}"
+                            ToolTipService.ToolTip="Fechar barra de pesquisa (Esc)"
+                            Click="CloseFindBar_Click">
+                        <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE711;" FontSize="11" />
+                    </Button>
+                </Grid>
+            </Border>
+        </StackPanel>
+
+        <!-- ======================================================================= -->
+        <!-- ROW 3: MAIN WORKSPACE + SPLITVIEW (HUB / SETTINGS) + OVERLAYS           -->
+        <!-- ======================================================================= -->
+        <Grid Grid.Row="3">
+            <!-- Address Bar Autocomplete Suggestions Dropdown Overlay -->
+            <Border x:Name="AddressSuggestionsBorder"
+                    Visibility="Collapsed"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Background="{ThemeResource EdgeFlyoutBackgroundBrush}"
+                    BorderBrush="{ThemeResource EdgeAddressBarFocusBorderBrush}"
+                    BorderThickness="1,0,1,1"
+                    Canvas.ZIndex="25">
+                <ListView x:Name="AddressSuggestionsListView"
+                          SelectionMode="Single"
+                          IsItemClickEnabled="True"
+                          MaxHeight="220"
+                          ItemClick="AddressSuggestionsListView_ItemClick">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="MinHeight" Value="34" />
+                            <Setter Property="Padding" Value="12,4" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="models:AutocompleteSuggestion">
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="18" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Grid.Column="0"
+                                          FontFamily="{StaticResource EdgeIconFont}"
+                                          Glyph="{x:Bind IconGlyph}"
+                                          FontSize="13"
+                                          Foreground="{ThemeResource EdgeSecondaryTextBrush}"
+                                          VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{x:Bind DisplayPrimary}"
+                                           FontSize="13"
+                                           Foreground="{ThemeResource EdgePrimaryTextBrush}"
+                                           VerticalAlignment="Center"
+                                           MaxLines="1"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{x:Bind DisplaySecondary}"
+                                           FontSize="11.5"
+                                           Foreground="{ThemeResource EdgeSecondaryTextBrush}"
+                                           VerticalAlignment="Center"
+                                           MaxLines="1"
+                                           MaxWidth="260"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Border>
+
+            <SplitView x:Name="RightDrawerSplitView"
+                       PanePlacement="Right"
+                       DisplayMode="Overlay"
+                       OpenPaneLength="380"
+                       PaneBackground="Transparent"
+                       PaneClosing="RightDrawerSplitView_PaneClosing">
+
+                <SplitView.Pane>
+                    <Grid>
+                        <views:HubPane x:Name="BrowserHubPane" Visibility="Visible" />
+                        <views:SettingsPane x:Name="BrowserSettingsPane" Visibility="Collapsed" />
+                    </Grid>
+                </SplitView.Pane>
+
+                <SplitView.Content>
+                    <Grid>
+                        <!-- Host Grid for all Tab WebView2 + ErrorPageOverlay + NewTabView instances -->
+                        <Grid x:Name="TabsViewportHostGrid" Background="{ThemeResource EdgeNewTabBackgroundBrush}" />
+
+                        <!-- Classic Windows 10 Bottom-Left Link Hover Status Label -->
+                        <Border x:Name="EdgeLinkStatusBarBorder"
+                                Visibility="Collapsed"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Bottom"
+                                MaxWidth="580"
+                                Padding="8,3"
+                                Background="{ThemeResource EdgeToolbarBackgroundBrush}"
+                                BorderBrush="{ThemeResource EdgeToolbarBottomBorderBrush}"
+                                BorderThickness="0,1,1,0"
+                                IsHitTestVisible="False"
+                                Canvas.ZIndex="16">
+                            <TextBlock x:Name="EdgeLinkStatusBarText"
+                                       FontSize="11.5"
+                                       MaxLines="1"
+                                       TextTrimming="CharacterEllipsis"
+                                       Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                        </Border>
+
+                        <!-- Bottom Notification Stack: Site Permission Bar + Autofill Save Bar + Download Bar + Toast Banner -->
+                        <StackPanel VerticalAlignment="Bottom" Canvas.ZIndex="18">
+                            <!-- Classic Edge Legacy Site Permission Prompt Bar -->
+                            <Border x:Name="EdgePermissionPromptBorder"
+                                    Visibility="Collapsed"
+                                    MinHeight="48"
+                                    Background="{ThemeResource EdgeToolbarBackgroundBrush}"
+                                    BorderBrush="#0078D7"
+                                    BorderThickness="0,2,0,0"
+                                    Padding="18,8,12,8">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon x:Name="PermissionPromptIcon"
+                                              Grid.Column="0"
+                                              FontFamily="{StaticResource EdgeIconFont}"
+                                              Glyph="&#xE707;"
+                                              FontSize="16"
+                                              Foreground="#0078D7"
+                                              VerticalAlignment="Center" />
+                                    <TextBlock x:Name="PermissionPromptText"
+                                               Grid.Column="1"
+                                               Text="Deseja permitir que este site acesse este recurso?"
+                                               FontSize="13"
+                                               VerticalAlignment="Center"
+                                               TextWrapping="Wrap"
+                                               MaxLines="2"
+                                               Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Button x:Name="PermAllowBtn"
+                                                Content="Sim"
+                                                MinWidth="84"
+                                                Height="30"
+                                                Style="{StaticResource EdgePrimaryPushButtonStyle}"
+                                                Click="AllowSitePermission_Click" />
+                                        <Button x:Name="PermDenyBtn"
+                                                Content="Não"
+                                                MinWidth="84"
+                                                Height="30"
+                                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                Click="DenySitePermission_Click" />
+                                    </StackPanel>
+                                    <Button x:Name="PermCloseBtn"
+                                            Grid.Column="3"
+                                            Width="30"
+                                            Height="30"
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource EdgeTabStripButtonStyle}"
+                                            ToolTipService.ToolTip="Fechar"
+                                            Click="DenySitePermission_Click">
+                                        <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE711;" FontSize="10" />
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <!-- Classic Edge Legacy Form Autofill Save Prompt Bar -->
+                            <Border x:Name="EdgeAutofillPromptBorder"
+                                    Visibility="Collapsed"
+                                    MinHeight="48"
+                                    Background="{ThemeResource EdgeToolbarBackgroundBrush}"
+                                    BorderBrush="#0078D7"
+                                    BorderThickness="0,2,0,0"
+                                    Padding="18,8,12,8">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Grid.Column="0"
+                                              FontFamily="{StaticResource EdgeIconFont}"
+                                              Glyph="&#xE70F;"
+                                              FontSize="16"
+                                              Foreground="#0078D7"
+                                              VerticalAlignment="Center" />
+                                    <TextBlock x:Name="AutofillPromptSummaryText"
+                                               Grid.Column="1"
+                                               Text="Deseja salvar estas entradas de formulário para preenchimento automático?"
+                                               FontSize="13"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               MaxLines="1"
+                                               Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Button x:Name="AutofillAcceptBtn"
+                                                Content="Salvar"
+                                                MinWidth="84"
+                                                Height="30"
+                                                Style="{StaticResource EdgePrimaryPushButtonStyle}"
+                                                Click="AcceptSaveAutofill_Click" />
+                                        <Button x:Name="AutofillDismissBtn"
+                                                Content="Agora não"
+                                                MinWidth="88"
+                                                Height="30"
+                                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                Click="DismissSaveAutofill_Click" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Classic Edge Legacy Bottom Download Prompt & Progress Bar -->
+                            <Border x:Name="EdgeDownloadBarBorder"
+                                    Visibility="Collapsed"
+                                    MinHeight="50"
+                                    Background="{ThemeResource EdgeToolbarBackgroundBrush}"
+                                    BorderBrush="#0078D7"
+                                    BorderThickness="0,2,0,0"
+                                    Padding="18,8,12,8">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <FontIcon x:Name="DownloadBarLeadIcon"
+                                              Grid.Column="0"
+                                              FontFamily="{StaticResource EdgeIconFont}"
+                                              Glyph="&#xE896;"
+                                              FontSize="18"
+                                              Foreground="#0078D7"
+                                              VerticalAlignment="Center" />
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="5">
+                                        <TextBlock x:Name="DownloadBarPromptText"
+                                                   Text="O que você deseja fazer com este arquivo?"
+                                                   FontSize="13"
+                                                   Foreground="{ThemeResource EdgePrimaryTextBrush}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   TextWrapping="Wrap"
+                                                   MaxLines="2" />
+                                        <views:Win10ProgressBar x:Name="DownloadBarProgress"
+                                                                Visibility="Collapsed"
+                                                                Height="4"
+                                                                Minimum="0"
+                                                                Maximum="100" />
+                                    </StackPanel>
+
+                                    <!-- Decision Buttons: Executar / Salvar / Salvar como / Cancelar -->
+                                    <StackPanel x:Name="DownloadDecisionButtonsPanel"
+                                                Grid.Column="2"
+                                                Orientation="Horizontal"
+                                                VerticalAlignment="Center"
+                                                Spacing="8">
+                                        <Button x:Name="DownloadRunBtn"
+                                                Content="Executar"
+                                                MinWidth="84"
+                                                Height="30"
+                                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                Click="DownloadRunButton_Click" />
+                                        <Button x:Name="DownloadSaveBtn"
+                                                Content="Salvar"
+                                                MinWidth="84"
+                                                Height="30"
+                                                Style="{StaticResource EdgePrimaryPushButtonStyle}"
+                                                Click="DownloadSaveButton_Click" />
+                                        <Button x:Name="DownloadSaveAsBtn"
+                                                Content="Salvar como"
+                                                MinWidth="96"
+                                                Height="30"
+                                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                Click="DownloadSaveAsButton_Click" />
+                                        <Button x:Name="DownloadDecisionCancelBtn"
+                                                Content="Cancelar"
+                                                MinWidth="84"
+                                                Height="30"
+                                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                Click="DownloadCancelButton_Click" />
+                                    </StackPanel>
+
+                                    <!-- Active / Completed / Interrupted Buttons -->
+                                    <StackPanel x:Name="DownloadProgressButtonsPanel"
+                                                Grid.Column="2"
+                                                Visibility="Collapsed"
+                                                Orientation="Horizontal"
+                                                VerticalAlignment="Center"
+                                                Spacing="8">
+                                        <Button x:Name="DownloadRetryButton"
+                                                Visibility="Collapsed"
+                                                Content="Tentar novamente"
+                                                MinWidth="122"
+                                                Height="30"
+                                                Style="{StaticResource EdgePrimaryPushButtonStyle}"
+                                                Click="DownloadRetryButton_Click" />
+                                        <Button x:Name="DownloadOpenFileButton"
+                                                Visibility="Collapsed"
+                                                Content="Abrir"
+                                                MinWidth="76"
+                                                Height="30"
+                                                Style="{StaticResource EdgePrimaryPushButtonStyle}"
+                                                Click="DownloadOpenFileButton_Click" />
+                                        <Button x:Name="DownloadOpenFolderButton"
+                                                Visibility="Collapsed"
+                                                Content="Abrir pasta"
+                                                MinWidth="92"
+                                                Height="30"
+                                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                Click="DownloadOpenFolderButton_Click" />
+                                        <Button x:Name="DownloadViewAllBtn"
+                                                Content="Exibir downloads"
+                                                MinWidth="124"
+                                                Height="30"
+                                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                Click="DownloadViewAllButton_Click" />
+                                        <Button x:Name="DownloadAbortActiveButton"
+                                                Content="Cancelar"
+                                                MinWidth="84"
+                                                Height="30"
+                                                Style="{StaticResource EdgeDefaultPushButtonStyle}"
+                                                Click="DownloadCancelButton_Click" />
+                                    </StackPanel>
+
+                                    <Button x:Name="DismissDownloadBarBtn"
+                                            Grid.Column="3"
+                                            Width="30"
+                                            Height="30"
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource EdgeTabStripButtonStyle}"
+                                            ToolTipService.ToolTip="Fechar barra de download"
+                                            Click="DismissDownloadBar_Click">
+                                        <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE711;" FontSize="10" />
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <!-- General Transient Toast Banner -->
+                            <Border x:Name="BottomToastBanner"
+                                    Visibility="Collapsed"
+                                    Background="{ThemeResource EdgeToolbarBackgroundBrush}"
+                                    BorderBrush="#0078D7"
+                                    BorderThickness="0,2,0,0"
+                                    Padding="16,10">
+                                <Grid>
+                                    <TextBlock x:Name="BottomToastMessageText"
+                                               FontSize="13"
+                                               VerticalAlignment="Center"
+                                               Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                                    <Button HorizontalAlignment="Right"
+                                            Width="28"
+                                            Height="28"
+                                            Style="{StaticResource EdgeTabStripButtonStyle}"
+                                            Click="DismissBottomToast_Click">
+                                        <FontIcon FontFamily="{StaticResource EdgeIconFont}" Glyph="&#xE711;" FontSize="10" />
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </SplitView.Content>
+            </SplitView>
+
+            <!-- Set Tabs Aside Left/Top Sliding Panel Overlay -->
+            <views:SetAsidePanel x:Name="BrowserSetAsidePanel"
+                                 Visibility="Collapsed"
+                                 Canvas.ZIndex="30" />
+
+            <!-- Web Notes Ink & Sticky Notes Full Workspace Overlay -->
+            <views:WebNotesOverlay x:Name="BrowserWebNotesOverlay"
+                                   Visibility="Collapsed"
+                                   Canvas.ZIndex="40" />
+        </Grid>
+
+        <!-- Floating Windows 10 OAuth / window.open Popup Windows Layer (click-through outside popups) -->
+        <Canvas x:Name="PopupWindowsHostCanvas"
+                Grid.Row="1"
+                Grid.RowSpan="3"
+                Canvas.ZIndex="60" />
+
+        <!-- Classic Windows 10 2-Second Tab Hover Card (Full Title + Domain + Real RAM Usage in MB) -->
+        <Border x:Name="TabHoverMemoryCard"
+                Grid.Row="1"
+                Grid.RowSpan="3"
+                Visibility="Collapsed"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Width="268"
+                IsHitTestVisible="False"
+                Background="{ThemeResource EdgeFlyoutBackgroundBrush}"
+                BorderBrush="{ThemeResource EdgeFlyoutBorderBrush}"
+                BorderThickness="1"
+                Padding="12,10"
+                Canvas.ZIndex="75">
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="HoverCardTitleText"
+                           Text="Nova guia"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           MaxLines="2"
+                           TextTrimming="CharacterEllipsis"
+                           TextWrapping="Wrap"
+                           Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                <TextBlock x:Name="HoverCardDomainText"
+                           Text="Nova guia"
+                           FontSize="11.5"
+                           MaxLines="1"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
+                <Rectangle Height="1"
+                           Fill="{ThemeResource EdgeSeparatorBrush}"
+                           Margin="0,4,0,4" />
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <FontIcon FontFamily="{StaticResource EdgeIconFont}"
+                              Glyph="&#xE950;"
+                              FontSize="13"
+                              Foreground="#0078D7"
+                              VerticalAlignment="Center" />
+                    <TextBlock x:Name="HoverCardMemoryText"
+                               Text="Uso de memória: -- MB"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Foreground="{ThemeResource EdgePrimaryTextBrush}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Page>
