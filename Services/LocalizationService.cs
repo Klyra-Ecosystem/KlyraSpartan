@@ -766,7 +766,11 @@ namespace Klyra_Remastered.Services
                 ["AccDlg_PwdResetDoneSuffix"] = " Faça login com sua nova senha.",
                 ["Rv_TitleFallback"] = "Modo de Leitura",
                 ["Rv_ExtractError"] = "Não foi possível extrair o modo de leitura desta página.",
-                ["Rv_RenderError"] = "Não foi possível renderizar o conteúdo simplificado desta página."
+                ["Rv_RenderError"] = "Não foi possível renderizar o conteúdo simplificado desta página.",
+                ["Drop_EmptySelection"] = "Nenhum arquivo legível foi encontrado nos itens arrastados.",
+                ["Drop_TooLarge"] = "Os arquivos arrastados excedem o limite máximo de 256 MB por envio.",
+                ["Drop_TooManyFiles"] = "Limite de 500 arquivos atingido ao arrastar pastas.",
+                ["Drop_Failed"] = "Não foi possível enviar os arquivos arrastados para esta página: {0}"
             };
         }
 
@@ -1302,7 +1306,11 @@ namespace Klyra_Remastered.Services
                 ["AccDlg_PwdResetDoneSuffix"] = " Please sign in with your new password.",
                 ["Rv_TitleFallback"] = "Reading View",
                 ["Rv_ExtractError"] = "Could not extract reading view content from this page.",
-                ["Rv_RenderError"] = "Could not render simplified content for this page."
+                ["Rv_RenderError"] = "Could not render simplified content for this page.",
+                ["Drop_EmptySelection"] = "No readable files were found in the dropped items.",
+                ["Drop_TooLarge"] = "Dropped files exceed the 256 MB per-drop transfer limit.",
+                ["Drop_TooManyFiles"] = "Reached the 500-file limit when dropping folders.",
+                ["Drop_Failed"] = "Could not deliver dropped files to this webpage: {0}"
             };
         }
 
@@ -1838,7 +1846,11 @@ namespace Klyra_Remastered.Services
                 ["AccDlg_PwdResetDoneSuffix"] = " Inicia sesión con tu nueva contraseña.",
                 ["Rv_TitleFallback"] = "Vista de lectura",
                 ["Rv_ExtractError"] = "No se pudo extraer la vista de lectura de esta página.",
-                ["Rv_RenderError"] = "No se pudo mostrar el contenido simplificado de esta página."
+                ["Rv_RenderError"] = "No se pudo mostrar el contenido simplificado de esta página.",
+                ["Drop_EmptySelection"] = "No se encontraron archivos legibles en los elementos arrastrados.",
+                ["Drop_TooLarge"] = "Los archivos arrastrados superan el límite máximo de 256 MB por envío.",
+                ["Drop_TooManyFiles"] = "Se alcanzó el límite de 500 archivos al arrastrar carpetas.",
+                ["Drop_Failed"] = "No se pudieron enviar los archivos arrastrados a esta página: {0}"
             };
         }
     }

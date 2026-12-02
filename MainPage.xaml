@@ -1612,8 +1612,9 @@
                                    Canvas.ZIndex="40" />
         </Grid>
 
-        <!-- Floating Windows 10 OAuth / window.open Popup Windows Layer (click-through outside popups) -->
+        <!-- Floating Windows 10 OAuth / window.open Popup Windows Layer (Collapsed when empty so WebView2 hit-testing/drag-drop is unobstructed) -->
         <Canvas x:Name="PopupWindowsHostCanvas"
+                Visibility="Collapsed"
                 Grid.Row="1"
                 Grid.RowSpan="3"
                 Canvas.ZIndex="60" />

@@ -41,8 +41,8 @@ namespace Klyra_Remastered.Services
     public sealed class AppReleaseInfo
     {
         public string TagName { get; set; } = string.Empty;
-        public Version ParsedVersion { get; set; } = new Version(1, 0, 0, 0);
-        public string VersionString { get; set; } = "1.0.0.0";
+        public Version ParsedVersion { get; set; } = new Version(1, 0, 1, 0);
+        public string VersionString { get; set; } = "1.0.1.0";
         public string ReleaseTitle { get; set; } = string.Empty;
         public string HtmlUrl { get; set; } = AppUpdateService.ReleasesPageUrl;
         public List<AppReleaseAsset> Assets { get; } = new List<AppReleaseAsset>();
@@ -108,7 +108,7 @@ namespace Klyra_Remastered.Services
             }
             catch
             {
-                return new Version(1, 0, 0, 0);
+                return new Version(1, 0, 1, 0);
             }
         }
 
@@ -119,7 +119,7 @@ namespace Klyra_Remastered.Services
 
         public static string FormatVersionFourParts(Version v)
         {
-            if (v == null) return "1.0.0.0";
+            if (v == null) return "1.0.1.0";
             int major = Math.Max(0, v.Major);
             int minor = Math.Max(0, v.Minor);
             int build = Math.Max(0, v.Build);

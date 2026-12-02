@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.14.37906.3 d17.14
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Klyra Remastered", "Klyra Remastered\Klyra Remastered.csproj", "{AC773912-F9A3-4DFA-8356-6D36D1CC36A1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Klyra Remastered", "Klyra Remastered.csproj", "{AC773912-F9A3-4DFA-8356-6D36D1CC36A1}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

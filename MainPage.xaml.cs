@@ -130,7 +130,9 @@ namespace Klyra_Remastered
                 NavigateActiveTab(url);
             };
             BrowserHubPane.StatusMessageRequested += (_, msg) => ShowToast(msg);
+            BrowserHubPane.AcceptDownloadRequested += async (_, rec) => await AcceptDownloadAsync(rec, autoRun: false);
             BrowserHubPane.SaveAsDownloadRequested += async (_, rec) => await PromptSaveAsForDownloadAsync(rec);
+            BrowserHubPane.CancelDownloadRequested += async (_, rec) => await CancelDownloadRecordAsync(rec);
             BrowserHubPane.LaunchDownloadRequested += async (_, rec) => await TryLaunchDownloadedFileAsync(rec);
 
             RecentlyClosedListView.ItemsSource = BrowserDataService.Instance.RecentlyClosedTabs;
@@ -883,6 +885,7 @@ namespace Klyra_Remastered
                     Visibility = Visibility.Visible,
                     Opacity = showLiveWeb ? 1.0 : 0.0,
                     IsHitTestVisible = showLiveWeb,
+                    AllowDrop = true,
                     Background = new SolidColorBrush(isDark ? Color.FromArgb(255, 31, 31, 31) : Color.FromArgb(255, 255, 255, 255))
                 };
                 if (tab.HostContainer is Grid hostGrid)
@@ -930,6 +933,11 @@ namespace Klyra_Remastered
                 // Inject Klyra Autofill script for name/email/tel/address/postal_code fields
                 await wv.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
                     AutofillService.Instance.BuildDocumentCreatedScript());
+
+                // Inject Explorer File & Folder Drag-and-Drop bridge for UWP AppContainer
+                await wv.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
+                    WebViewFileDropService.BuildDocumentCreatedScript());
+                WebViewFileDropService.Attach(wv, wv.CoreWebView2, ShowToast);
 
                 wv.WebMessageReceived += (s, msgArgs) =>
                 {
@@ -1143,6 +1151,7 @@ namespace Klyra_Remastered
             };
 
             _openPopupWindows.Add(popup);
+            PopupWindowsHostCanvas.Visibility = Visibility.Visible;
             PopupWindowsHostCanvas.Children.Add(popup);
 
             bool isDark = _isInPrivate || BrowserDataService.Instance.Settings.Theme == AppThemeMode.Dark;
@@ -1167,6 +1176,10 @@ namespace Klyra_Remastered
             if (popup == null) return;
             _openPopupWindows.Remove(popup);
             PopupWindowsHostCanvas.Children.Remove(popup);
+            if (_openPopupWindows.Count == 0)
+            {
+                PopupWindowsHostCanvas.Visibility = Visibility.Collapsed;
+            }
             popup.DestroyPopup();
         }
 
@@ -1260,19 +1273,16 @@ namespace Klyra_Remastered
             }
 
             string rawInitialPath = args.ResultFilePath;
-            string fileName = !string.IsNullOrWhiteSpace(rawInitialPath)
+            string extractedName = !string.IsNullOrWhiteSpace(rawInitialPath)
                 ? Path.GetFileName(rawInitialPath)
-                : SanitizeFileName(Uri.TryCreate(op.Uri, UriKind.Absolute, out Uri dlUri) ? Path.GetFileName(dlUri.LocalPath) : "download");
+                : (Uri.TryCreate(op.Uri, UriKind.Absolute, out Uri dlUri) ? Path.GetFileName(dlUri.LocalPath) : "download.bin");
+            string fileName = DownloadsStorageHelper.SanitizeDownloadFileName(extractedName);
 
-            if (string.IsNullOrWhiteSpace(fileName))
-            {
-                fileName = "download";
-            }
-
-            // Stage download stream inside sandbox-owned TempState from byte 0 so UWP WebView2 never creates a 'Klyra Spartan' subfolder
+            // Stage download stream inside sandbox-owned TempState using an exclusive .tmp filename
+            string tempFileName = $"{Guid.NewGuid():N}.tmp";
             string initialStagingPath = Path.Combine(
                 ApplicationData.Current.TemporaryFolder.Path,
-                $"dl_{Guid.NewGuid():N}_{SanitizeFileName(fileName)}");
+                tempFileName);
             try
             {
                 args.ResultFilePath = initialStagingPath;
@@ -1280,10 +1290,11 @@ namespace Klyra_Remastered
             catch
             {
                 initialStagingPath = rawInitialPath;
+                tempFileName = !string.IsNullOrWhiteSpace(rawInitialPath) ? Path.GetFileName(rawInitialPath) : tempFileName;
             }
 
             string displayDownloadsPath = Path.Combine(
-                DownloadsStorageHelper.GetSystemDownloadsPath() ?? ApplicationData.Current.LocalFolder.Path,
+                DownloadsStorageHelper.GetSystemDownloadsPath() ?? ApplicationData.Current.TemporaryFolder.Path,
                 fileName);
 
             ulong total = op.TotalBytesToReceive > 0 ? (ulong)op.TotalBytesToReceive : 0UL;
@@ -1294,10 +1305,13 @@ namespace Klyra_Remastered
                 Url = op.Uri,
                 FilePath = displayDownloadsPath,
                 TempStagingPath = initialStagingPath,
+                TempStagingFileName = tempFileName,
                 IsPotentiallyDangerous = IsPotentiallyDangerousFile(fileName),
                 BytesReceived = (ulong)Math.Max(0, op.BytesReceived),
                 TotalBytes = total,
                 State = DownloadStateKind.AwaitingDecision,
+                IsUserAccepted = false,
+                CoreDownloadCompleted = (op.State == CoreWebView2DownloadState.Completed),
                 LiveOperation = op,
                 StartDeferral = deferral,
                 StartedAtUtc = DateTimeOffset.UtcNow
@@ -1308,35 +1322,167 @@ namespace Klyra_Remastered
                 effectiveTab.ActiveTabDownload = record;
             }
 
-            record.AcceptDeferredAction = () =>
+            bool deferralCompleted = false;
+            void CompleteDeferralSafe(bool cancel)
             {
+                if (deferralCompleted) return;
+                deferralCompleted = true;
                 try
                 {
-                    args.Cancel = false;
+                    if (!cancel && !string.IsNullOrWhiteSpace(record.TempStagingPath))
+                    {
+                        try { args.ResultFilePath = record.TempStagingPath; } catch { }
+                    }
+                    args.Cancel = cancel;
                     deferral.Complete();
                 }
                 catch { }
+            }
+
+            // Subscribe to BytesReceivedChanged & StateChanged BEFORE deferral can ever be completed!
+            op.BytesReceivedChanged += (s, evt) =>
+            {
+                long recvSnap = 0;
+                long totalSnap = 0;
+                bool completedSnap = false;
+                try
+                {
+                    recvSnap = s.BytesReceived;
+                    totalSnap = s.TotalBytesToReceive;
+                    completedSnap = (s.State == CoreWebView2DownloadState.Completed);
+                }
+                catch { }
+
+                var ignoredProgress = Dispatcher.RunAsync(CoreDispatcherPriority.Low, async () =>
+                {
+                    if (record.State == DownloadStateKind.Cancelled || record.State == DownloadStateKind.Completed)
+                    {
+                        return;
+                    }
+
+                    record.BytesReceived = (ulong)Math.Max(0, recvSnap);
+                    if (totalSnap > 0)
+                    {
+                        record.TotalBytes = (ulong)totalSnap;
+                    }
+
+                    if (completedSnap)
+                    {
+                        record.CoreDownloadCompleted = true;
+                    }
+
+                    if (_activeBarDownload == record)
+                    {
+                        RefreshBottomDownloadBarVisuals();
+                    }
+
+                    if (record.IsUserAccepted && completedSnap)
+                    {
+                        await FinalizeDownloadRecordAsync(record);
+                    }
+                });
             };
 
-            record.SaveAsDeferredAction = (stagingOrTargetPath) =>
+            op.StateChanged += (s, evt) =>
             {
+                CoreWebView2DownloadState stateSnap = CoreWebView2DownloadState.InProgress;
+                CoreWebView2DownloadInterruptReason reasonSnap = CoreWebView2DownloadInterruptReason.None;
+                bool canResumeSnap = false;
+                long recvSnap = 0;
+                long totalSnap = 0;
+                string resultPathSnap = null;
+
                 try
                 {
-                    args.Cancel = false;
-                    deferral.Complete();
+                    stateSnap = s.State;
+                    recvSnap = s.BytesReceived;
+                    totalSnap = s.TotalBytesToReceive;
+                    resultPathSnap = s.ResultFilePath;
+                    if (stateSnap == CoreWebView2DownloadState.Interrupted)
+                    {
+                        reasonSnap = s.InterruptReason;
+                        canResumeSnap = s.CanResume;
+                    }
                 }
                 catch { }
+
+                var ignoredState = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
+                {
+                    switch (stateSnap)
+                    {
+                        case CoreWebView2DownloadState.Completed:
+                            record.CoreDownloadCompleted = true;
+                            if (totalSnap > 0)
+                            {
+                                record.TotalBytes = (ulong)totalSnap;
+                            }
+                            if (recvSnap > 0)
+                            {
+                                record.BytesReceived = (ulong)recvSnap;
+                            }
+                            else if (record.TotalBytes > 0)
+                            {
+                                record.BytesReceived = record.TotalBytes;
+                            }
+
+                            if (!string.IsNullOrWhiteSpace(resultPathSnap))
+                            {
+                                record.TempStagingPath = resultPathSnap;
+                                record.TempStagingFileName = Path.GetFileName(resultPathSnap);
+                            }
+
+                            if (record.State == DownloadStateKind.Cancelled)
+                            {
+                                await DownloadsStorageHelper.DeleteTempStagingQuietlyAsync(
+                                    record.TempStagingPath,
+                                    record.TempStagingFileName);
+                                return;
+                            }
+
+                            // Only move from TempState to Downloads once the user has clicked Salvar / Executar / Salvar como!
+                            // If still awaiting decision, CoreDownloadCompleted=true ensures instant completion the moment they click.
+                            if (record.IsUserAccepted)
+                            {
+                                await FinalizeDownloadRecordAsync(record);
+                            }
+                            return;
+
+                        case CoreWebView2DownloadState.Interrupted:
+                            if (reasonSnap == CoreWebView2DownloadInterruptReason.UserCanceled ||
+                                record.State == DownloadStateKind.Cancelled)
+                            {
+                                record.State = DownloadStateKind.Cancelled;
+                                record.LiveOperation = null;
+                                record.CanResume = false;
+                                await DownloadsStorageHelper.DeleteTempStagingQuietlyAsync(
+                                    record.TempStagingPath,
+                                    record.TempStagingFileName);
+                            }
+                            else
+                            {
+                                record.InterruptReasonText = FormatDownloadInterruptReason(reasonSnap);
+                                record.CanResume = canResumeSnap;
+                                record.LiveOperation = canResumeSnap ? s : null;
+                                record.State = DownloadStateKind.Interrupted;
+                            }
+
+                            if (_activeBarDownload == record)
+                            {
+                                RefreshBottomDownloadBarVisuals();
+                            }
+
+                            if (!_isInPrivate)
+                            {
+                                await BrowserDataService.Instance.SaveDownloadsAsync();
+                            }
+                            break;
+                    }
+                });
             };
 
-            record.CancelDeferredAction = () =>
-            {
-                try
-                {
-                    args.Cancel = true;
-                    deferral.Complete();
-                }
-                catch { }
-            };
+            record.AcceptDeferredAction = () => CompleteDeferralSafe(cancel: false);
+            record.SaveAsDeferredAction = (_) => CompleteDeferralSafe(cancel: false);
+            record.CancelDeferredAction = () => CompleteDeferralSafe(cancel: true);
 
             var ignoredUi = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
             {
@@ -1387,126 +1533,109 @@ namespace Klyra_Remastered
                 ShowDownloadInBottomBar(record);
                 await BrowserDataService.Instance.AddDownloadRecordAsync(record, _isInPrivate);
             });
+        }
 
-            op.BytesReceivedChanged += (s, evt) =>
+        private static bool IsOperationAlreadyCompleted(DownloadRecord record)
+        {
+            if (record == null) return false;
+            if (record.CoreDownloadCompleted) return true;
+
+            try
             {
-                var ignoredProgress = Dispatcher.RunAsync(CoreDispatcherPriority.Low, () =>
+                CoreWebView2DownloadOperation op = record.LiveOperation;
+                if (op != null && op.State == CoreWebView2DownloadState.Completed)
                 {
-                    record.BytesReceived = (ulong)Math.Max(0, s.BytesReceived);
-                    if (s.TotalBytesToReceive > 0)
+                    record.CoreDownloadCompleted = true;
+                    if (!string.IsNullOrWhiteSpace(op.ResultFilePath))
                     {
-                        record.TotalBytes = (ulong)s.TotalBytesToReceive;
+                        record.TempStagingPath = op.ResultFilePath;
+                        record.TempStagingFileName = Path.GetFileName(op.ResultFilePath);
                     }
-                    if (_activeBarDownload == record)
+                    if (op.TotalBytesToReceive > 0)
                     {
-                        RefreshBottomDownloadBarVisuals();
+                        record.TotalBytes = (ulong)op.TotalBytesToReceive;
                     }
-                });
-            };
+                    if (op.BytesReceived > 0)
+                    {
+                        record.BytesReceived = (ulong)op.BytesReceived;
+                    }
+                    return true;
+                }
+            }
+            catch { }
 
-            op.StateChanged += (s, evt) =>
+            return false;
+        }
+
+        private async Task FinalizeDownloadRecordAsync(DownloadRecord record)
+        {
+            if (record == null || record.State == DownloadStateKind.Cancelled) return;
+            if (!record.TryBeginFinalization()) return;
+
+            try
             {
-                var ignoredState = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
+                StorageFile finalFile = await DownloadsStorageHelper.FinalizeTempDownloadAsync(
+                    record.Id,
+                    record.FileName,
+                    record.TempStagingPath,
+                    record.TempStagingFileName,
+                    record.PickedStorageFile);
+
+                if (finalFile != null)
                 {
-                    switch (s.State)
+                    record.PickedStorageFile = finalFile;
+                    record.FileName = finalFile.Name;
+                    if (!string.IsNullOrWhiteSpace(finalFile.Path))
                     {
-                        case CoreWebView2DownloadState.Completed:
-                            record.BytesReceived = s.TotalBytesToReceive > 0
-                                ? (ulong)s.TotalBytesToReceive
-                                : record.BytesReceived;
-
-                            // Finalize staged download from TempState into destination StorageFile (direct Downloads folder or "Salvar como")
-                            string actualStagedPath = !string.IsNullOrWhiteSpace(s.ResultFilePath)
-                                ? s.ResultFilePath
-                                : record.TempStagingPath;
-
-                            if (!string.IsNullOrWhiteSpace(actualStagedPath))
-                            {
-                                if (record.PickedStorageFile == null)
-                                {
-                                    try
-                                    {
-                                        StorageFolder directDl = await DownloadsStorageHelper.GetOrRequestDownloadsFolderAsync(allowPickerIfBlocked: false);
-                                        if (directDl != null)
-                                        {
-                                            record.PickedStorageFile = await directDl.CreateFileAsync(
-                                                SanitizeFileName(record.FileName),
-                                                CreationCollisionOption.GenerateUniqueName);
-                                        }
-                                        else
-                                        {
-                                            record.PickedStorageFile = await DownloadsFolder.CreateFileAsync(
-                                                SanitizeFileName(record.FileName),
-                                                CreationCollisionOption.GenerateUniqueName);
-                                        }
-                                    }
-                                    catch { }
-                                }
-
-                                if (record.PickedStorageFile != null)
-                                {
-                                    try
-                                    {
-                                        StorageFile stagedFile = await StorageFile.GetFileFromPathAsync(actualStagedPath);
-                                        try
-                                        {
-                                            await stagedFile.MoveAndReplaceAsync(record.PickedStorageFile);
-                                        }
-                                        catch
-                                        {
-                                            await stagedFile.CopyAndReplaceAsync(record.PickedStorageFile);
-                                            await stagedFile.DeleteAsync(StorageDeleteOption.PermanentDelete);
-                                        }
-                                        record.FileName = record.PickedStorageFile.Name;
-                                        if (!string.IsNullOrWhiteSpace(record.PickedStorageFile.Path))
-                                        {
-                                            record.FilePath = record.PickedStorageFile.Path;
-                                        }
-                                        record.TempStagingPath = null;
-                                    }
-                                    catch { }
-                                }
-                            }
-
-                            record.State = DownloadStateKind.Completed;
-                            record.InterruptReasonText = null;
-                            record.CanResume = false;
-                            record.LiveOperation = null;
-
-                            if (record.AutoRunWhenCompleted)
-                            {
-                                await TryLaunchDownloadedFileAsync(record);
-                            }
-                            break;
-
-                        case CoreWebView2DownloadState.Interrupted:
-                            if (s.InterruptReason == CoreWebView2DownloadInterruptReason.UserCanceled)
-                            {
-                                record.State = DownloadStateKind.Cancelled;
-                                record.LiveOperation = null;
-                                record.CanResume = false;
-                            }
-                            else
-                            {
-                                record.InterruptReasonText = FormatDownloadInterruptReason(s.InterruptReason);
-                                record.CanResume = s.CanResume;
-                                record.LiveOperation = s.CanResume ? s : null;
-                                record.State = DownloadStateKind.Interrupted;
-                            }
-                            break;
+                        record.FilePath = finalFile.Path;
                     }
+                }
 
-                    if (_activeBarDownload == record)
-                    {
-                        RefreshBottomDownloadBarVisuals();
-                    }
+                if (record.TotalBytes > 0 && record.BytesReceived < record.TotalBytes)
+                {
+                    record.BytesReceived = record.TotalBytes;
+                }
 
-                    if (!_isInPrivate)
-                    {
-                        await BrowserDataService.Instance.SaveDownloadsAsync();
-                    }
-                });
-            };
+                record.TempStagingPath = null;
+                record.TempStagingFileName = null;
+                record.InterruptReasonText = null;
+                record.CanResume = false;
+                record.LiveOperation = null;
+                record.State = DownloadStateKind.Completed;
+
+                if (_activeBarDownload == record)
+                {
+                    RefreshBottomDownloadBarVisuals();
+                }
+
+                if (!_isInPrivate)
+                {
+                    await BrowserDataService.Instance.SaveDownloadsAsync();
+                }
+
+                if (record.AutoRunWhenCompleted)
+                {
+                    await TryLaunchDownloadedFileAsync(record);
+                }
+            }
+            catch (Exception ex)
+            {
+                // Never swallow finalization errors silently at 100%: surface status clearly in UI & Hub
+                record.ResetFinalizationFlag();
+                record.InterruptReasonText = ex.Message;
+                record.CanResume = false;
+                record.State = DownloadStateKind.Interrupted;
+
+                if (_activeBarDownload == record)
+                {
+                    RefreshBottomDownloadBarVisuals();
+                }
+
+                if (!_isInPrivate)
+                {
+                    try { await BrowserDataService.Instance.SaveDownloadsAsync(); } catch { }
+                }
+            }
         }
 
         private void ShowDownloadInBottomBar(DownloadRecord record)
@@ -1603,13 +1732,48 @@ namespace Klyra_Remastered
             }
         }
 
+        private async Task AcceptDownloadAsync(DownloadRecord record, bool autoRun)
+        {
+            if (record == null || !record.IsAwaitingDecision) return;
+
+            try
+            {
+                record.ConfirmStart(autoRun);
+                if (_activeBarDownload == record)
+                {
+                    RefreshBottomDownloadBarVisuals();
+                }
+
+                // Scenario B (CRITICAL): small/fast files may already be Completed in TempState before user clicked Salvar/Executar!
+                if (IsOperationAlreadyCompleted(record))
+                {
+                    await FinalizeDownloadRecordAsync(record);
+                    return;
+                }
+
+                // Re-check 60ms after completing deferral in case Chromium transitioned state on the next message-pump tick
+                await Task.Delay(60);
+                if (IsOperationAlreadyCompleted(record))
+                {
+                    await FinalizeDownloadRecordAsync(record);
+                }
+            }
+            catch (Exception ex)
+            {
+                record.InterruptReasonText = ex.Message;
+                record.State = DownloadStateKind.Interrupted;
+                if (_activeBarDownload == record)
+                {
+                    RefreshBottomDownloadBarVisuals();
+                }
+            }
+        }
+
         private async void DownloadRunButton_Click(object sender, RoutedEventArgs e)
         {
             if (_activeBarDownload != null && _activeBarDownload.IsAwaitingDecision)
             {
-                await PrepareDefaultBrokeredDownloadIfNeededAsync(_activeBarDownload, forAutoRun: true);
-                _activeBarDownload.ConfirmStart(autoRun: true);
-                RefreshBottomDownloadBarVisuals();
+                await AcceptDownloadAsync(_activeBarDownload, autoRun: true);
             }
         }
 
@@ -1617,9 +1781,7 @@ namespace Klyra_Remastered
         {
             if (_activeBarDownload != null && _activeBarDownload.IsAwaitingDecision)
             {
-                await PrepareDefaultBrokeredDownloadIfNeededAsync(_activeBarDownload, forAutoRun: false);
-                _activeBarDownload.ConfirmStart(autoRun: false);
-                RefreshBottomDownloadBarVisuals();
+                await AcceptDownloadAsync(_activeBarDownload, autoRun: false);
             }
         }
 
@@ -1634,6 +1796,7 @@ namespace Klyra_Remastered
         private void DownloadRetryButton_Click(object sender, RoutedEventArgs e)
         {
             if (_activeBarDownload == null) return;
+            _activeBarDownload.ResetFinalizationFlag();
             if (_activeBarDownload.TryResume())
             {
                 RefreshBottomDownloadBarVisuals();
@@ -1647,60 +1810,20 @@ namespace Klyra_Remastered
             }
         }
 
-        private async Task PrepareDefaultBrokeredDownloadIfNeededAsync(DownloadRecord record, bool forAutoRun)
-        {
-            if (record == null) return;
-
-            // Route downloads directly into the user's real Downloads folder (no 'Klyra Spartan' AppContainer subfolder!)
-            try
-            {
-                string safeName = SanitizeFileName(record.FileName);
-                StorageFolder directDownloads = await DownloadsStorageHelper.GetOrRequestDownloadsFolderAsync(allowPickerIfBlocked: true);
-                if (directDownloads != null)
-                {
-                    StorageFile destFile = await directDownloads.CreateFileAsync(safeName, CreationCollisionOption.GenerateUniqueName);
-                    if (destFile != null)
-                    {
-                        record.PickedStorageFile = destFile;
-                        record.FileName = destFile.Name;
-                        record.FilePath = !string.IsNullOrWhiteSpace(destFile.Path) ? destFile.Path : destFile.Name;
-                        return;
-                    }
-                }
-            }
-            catch { }
-
-            // Fallback if user cancelled FolderPicker and broadFileSystemAccess is disabled
-            try
-            {
-                string safeName = SanitizeFileName(record.FileName);
-                StorageFile dlFile = await DownloadsFolder.CreateFileAsync(safeName, CreationCollisionOption.GenerateUniqueName);
-                if (dlFile != null)
-                {
-                    record.PickedStorageFile = dlFile;
-                    record.FileName = dlFile.Name;
-                    if (!string.IsNullOrWhiteSpace(dlFile.Path))
-                    {
-                        record.FilePath = dlFile.Path;
-                    }
-                }
-            }
-            catch { }
-        }
-
         private async Task PromptSaveAsForDownloadAsync(DownloadRecord record)
         {
             if (record == null || !record.IsAwaitingDecision) return;
 
             try
             {
+                string safeName = DownloadsStorageHelper.SanitizeDownloadFileName(record.FileName);
                 var picker = new FileSavePicker
                 {
                     SuggestedStartLocation = PickerLocationId.Downloads,
-                    SuggestedFileName = Path.GetFileNameWithoutExtension(SanitizeFileName(record.FileName))
+                    SuggestedFileName = Path.GetFileNameWithoutExtension(safeName)
                 };
 
-                string ext = Path.GetExtension(record.FileName);
+                string ext = Path.GetExtension(safeName);
                 if (string.IsNullOrWhiteSpace(ext) || !ext.StartsWith("."))
                 {
                     ext = ".bin";
@@ -1711,23 +1834,25 @@ namespace Klyra_Remastered
                 StorageFile pickedFile = await picker.PickSaveFileAsync();
                 if (pickedFile == null) return;
 
-                record.PickedStorageFile = pickedFile;
-                record.FilePath = !string.IsNullOrWhiteSpace(pickedFile.Path) ? pickedFile.Path : pickedFile.Name;
-                record.FileName = pickedFile.Name;
-                record.AutoRunWhenCompleted = false;
-                record.State = DownloadStateKind.InProgress;
-
-                var saveAsAct = record.SaveAsDeferredAction;
-                record.AcceptDeferredAction = null;
-                record.SaveAsDeferredAction = null;
-                record.CancelDeferredAction = null;
-                record.StartDeferral = null;
-
-                saveAsAct?.Invoke(record.TempStagingPath);
+                string targetPath = !string.IsNullOrWhiteSpace(pickedFile.Path) ? pickedFile.Path : pickedFile.Name;
+                record.ConfirmSaveAs(targetPath, pickedFile);
 
                 if (_activeBarDownload == record)
                 {
                     RefreshBottomDownloadBarVisuals();
+                }
+
+                // Scenario B (CRITICAL): if download finished in TempState while FileSavePicker was open, finalize immediately!
+                if (IsOperationAlreadyCompleted(record))
+                {
+                    await FinalizeDownloadRecordAsync(record);
+                    return;
+                }
+
+                await Task.Delay(60);
+                if (IsOperationAlreadyCompleted(record))
+                {
+                    await FinalizeDownloadRecordAsync(record);
                 }
             }
             catch (Exception ex)
@@ -1736,12 +1861,28 @@ namespace Klyra_Remastered
             }
         }
 
-        private void DownloadCancelButton_Click(object sender, RoutedEventArgs e)
+        private async Task CancelDownloadRecordAsync(DownloadRecord record)
+        {
+            if (record == null) return;
+            string stagedPath = record.TempStagingPath;
+            string stagedName = record.TempStagingFileName;
+            record.CancelDownload();
+            if (_activeBarDownload == record)
+            {
+                RefreshBottomDownloadBarVisuals();
+            }
+            await DownloadsStorageHelper.DeleteTempStagingQuietlyAsync(stagedPath, stagedName);
+            if (!_isInPrivate)
+            {
+                try { await BrowserDataService.Instance.SaveDownloadsAsync(); } catch { }
+            }
+        }
+
+        private async void DownloadCancelButton_Click(object sender, RoutedEventArgs e)
         {
             if (_activeBarDownload != null)
             {
-                _activeBarDownload.CancelDownload();
-                RefreshBottomDownloadBarVisuals();
+                await CancelDownloadRecordAsync(_activeBarDownload);
             }
         }
 
@@ -1784,12 +1925,7 @@ namespace Klyra_Remastered
 
             try
             {
-                StorageFile file = record.PickedStorageFile;
-                if (file == null && !string.IsNullOrWhiteSpace(record.FilePath))
-                {
-                    file = await StorageFile.GetFileFromPathAsync(record.FilePath);
-                }
-
+                StorageFile file = await DownloadsStorageHelper.TryResolveDownloadedFileAsync(record);
                 if (file != null)
                 {
                     bool launched = await Launcher.LaunchFileAsync(file);
@@ -1798,7 +1934,7 @@ namespace Klyra_Remastered
             }
             catch { }
 
-            // UWP blocks direct launching of Win32 executables (.exe/.msi) or unbrokered external paths -> open Downloads folder directly
+            // UWP blocks direct launching of Win32 executables (.exe/.msi) -> open Downloads folder directly with file selected
             await OpenContainingDownloadsFolderAsync(record);
             ShowToast(L.F("Toast_SavedInDownloadsRun", record.FileName));
         }
@@ -1872,10 +2008,12 @@ namespace Klyra_Remastered
             if (tab.NewTabElement != null)
             {
                 tab.NewTabElement.Visibility = showNewTab ? Visibility.Visible : Visibility.Collapsed;
+                tab.NewTabElement.IsHitTestVisible = showNewTab;
             }
             if (tab.ErrorOverlayElement != null)
             {
                 tab.ErrorOverlayElement.Visibility = showError ? Visibility.Visible : Visibility.Collapsed;
+                tab.ErrorOverlayElement.IsHitTestVisible = showError;
             }
             if (tab.WebView != null)
             {
@@ -1883,6 +2021,7 @@ namespace Klyra_Remastered
                 tab.WebView.Visibility = Visibility.Visible;
                 tab.WebView.Opacity = showLiveWeb ? 1.0 : 0.0;
                 tab.WebView.IsHitTestVisible = showLiveWeb;
+                tab.WebView.AllowDrop = showLiveWeb;
             }
         }
 

@@ -179,13 +179,17 @@ namespace Klyra_Remastered.Models
         private bool _autoRunWhenCompleted;
         private string _interruptReasonText;
         private bool _canResume;
+        private int _finalizationStarted;
 
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
         public string FileName { get; set; }
         public string Url { get; set; }
         public string FilePath { get; set; }
         public string TempStagingPath { get; set; }
+        public string TempStagingFileName { get; set; }
         public bool IsPotentiallyDangerous { get; set; }
+        public bool IsUserAccepted { get; set; }
+        public bool CoreDownloadCompleted { get; set; }
         public Windows.Storage.StorageFile PickedStorageFile { get; set; }
         public DateTimeOffset StartedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 
@@ -194,6 +198,16 @@ namespace Klyra_Remastered.Models
         public Action AcceptDeferredAction { get; set; }
         public Action<string> SaveAsDeferredAction { get; set; }
         public Action CancelDeferredAction { get; set; }
+
+        public bool TryBeginFinalization()
+        {
+            return System.Threading.Interlocked.CompareExchange(ref _finalizationStarted, 1, 0) == 0;
+        }
+
+        public void ResetFinalizationFlag()
+        {
+            System.Threading.Interlocked.Exchange(ref _finalizationStarted, 0);
+        }
 
         public string InterruptReasonText
         {
@@ -216,7 +230,11 @@ namespace Klyra_Remastered.Models
         public void ConfirmStart(bool autoRun)
         {
             AutoRunWhenCompleted = autoRun;
-            State = DownloadStateKind.InProgress;
+            IsUserAccepted = true;
+            if (State == DownloadStateKind.AwaitingDecision)
+            {
+                State = DownloadStateKind.InProgress;
+            }
             var act = AcceptDeferredAction;
             AcceptDeferredAction = null;
             SaveAsDeferredAction = null;
@@ -234,8 +252,18 @@ namespace Klyra_Remastered.Models
                 FileName = System.IO.Path.GetFileName(targetPath);
                 OnPropertyChanged(nameof(FileName));
             }
+            else if (file != null && !string.IsNullOrWhiteSpace(file.Name))
+            {
+                FileName = file.Name;
+                FilePath = file.Name;
+                OnPropertyChanged(nameof(FileName));
+            }
             AutoRunWhenCompleted = false;
-            State = DownloadStateKind.InProgress;
+            IsUserAccepted = true;
+            if (State == DownloadStateKind.AwaitingDecision)
+            {
+                State = DownloadStateKind.InProgress;
+            }
             var saveAsAct = SaveAsDeferredAction;
             var acceptAct = AcceptDeferredAction;
             AcceptDeferredAction = null;
@@ -248,6 +276,7 @@ namespace Klyra_Remastered.Models
 
         public void CancelDownload()
         {
+            IsUserAccepted = false;
             State = DownloadStateKind.Cancelled;
             var cancelAct = CancelDeferredAction;
             AcceptDeferredAction = null;
@@ -341,6 +370,7 @@ namespace Klyra_Remastered.Models
         {
             get
             {
+                if (State == DownloadStateKind.Completed) return 100.0;
                 if (TotalBytes == 0) return 0;
                 return Math.Min(100.0, (BytesReceived * 100.0) / TotalBytes);
             }

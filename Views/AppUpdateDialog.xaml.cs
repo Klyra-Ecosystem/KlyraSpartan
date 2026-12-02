@@ -156,36 +156,25 @@ namespace Klyra_Remastered.Views
             {
                 if (bestAsset.Kind == UpdateInstallerKind.Win32Executable)
                 {
-                    // UWP blocks Launcher.LaunchFileAsync on .exe/.msi -> save directly to Downloads folder & open Explorer
-                    StorageFolder targetDownloads = await DownloadsStorageHelper.GetOrRequestDownloadsFolderAsync(allowPickerIfBlocked: true);
-                    StorageFile downloadedExe;
-                    if (targetDownloads != null)
-                    {
-                        downloadedExe = await AppUpdateService.Instance.DownloadAssetToFolderAsync(
-                            bestAsset,
-                            targetDownloads,
-                            progressReporter,
-                            _downloadCts.Token);
-                    }
-                    else
-                    {
-                        StorageFile tempExe = await AppUpdateService.Instance.DownloadAssetToFolderAsync(
-                            bestAsset,
-                            ApplicationData.Current.TemporaryFolder,
-                            progressReporter,
-                            _downloadCts.Token);
+                    // UWP blocks Launcher.LaunchFileAsync on .exe/.msi -> stream to TempState then finalize via DownloadsFolder.CreateFileAsync
+                    StorageFile tempExe = await AppUpdateService.Instance.DownloadAssetToFolderAsync(
+                        bestAsset,
+                        ApplicationData.Current.TemporaryFolder,
+                        progressReporter,
+                        _downloadCts.Token);
 
-                        StorageFile dlDest = await DownloadsFolder.CreateFileAsync(
-                            tempExe.Name,
-                            CreationCollisionOption.GenerateUniqueName);
-                        await tempExe.CopyAndReplaceAsync(dlDest);
-                        try { await tempExe.DeleteAsync(StorageDeleteOption.PermanentDelete); } catch { }
-                        downloadedExe = dlDest;
-                    }
+                    string recId = Guid.NewGuid().ToString("N");
+                    StorageFile downloadedExe = await DownloadsStorageHelper.FinalizeTempDownloadAsync(
+                        recId,
+                        bestAsset.Name,
+                        tempExe.Path,
+                        tempExe.Name,
+                        explicitSaveAsFile: null);
 
                     _isDownloading = false;
                     _downloadedExeRecord = new DownloadRecord
                     {
+                        Id = recId,
                         FileName = downloadedExe.Name,
                         FilePath = downloadedExe.Path,
                         PickedStorageFile = downloadedExe,
@@ -232,15 +221,18 @@ namespace Klyra_Remastered.Views
                     }
                     else
                     {
-                        // Fallback if system lacks Desktop App Installer: copy MSIX into Downloads and offer 1-click folder open
-                        StorageFolder directDl = await DownloadsStorageHelper.GetOrRequestDownloadsFolderAsync(allowPickerIfBlocked: true);
-                        StorageFile savedCopy = directDl != null
-                            ? await directDl.CreateFileAsync(packageFile.Name, CreationCollisionOption.GenerateUniqueName)
-                            : await DownloadsFolder.CreateFileAsync(packageFile.Name, CreationCollisionOption.GenerateUniqueName);
-                        await packageFile.CopyAndReplaceAsync(savedCopy);
+                        // Fallback if system lacks Desktop App Installer: copy MSIX into Downloads via DownloadsFolder.CreateFileAsync
+                        string recId = Guid.NewGuid().ToString("N");
+                        StorageFile savedCopy = await DownloadsStorageHelper.FinalizeTempDownloadAsync(
+                            recId,
+                            packageFile.Name,
+                            packageFile.Path,
+                            packageFile.Name,
+                            explicitSaveAsFile: null);
 
                         _downloadedExeRecord = new DownloadRecord
                         {
+                            Id = recId,
                             FileName = savedCopy.Name,
                             FilePath = savedCopy.Path,
                             PickedStorageFile = savedCopy,

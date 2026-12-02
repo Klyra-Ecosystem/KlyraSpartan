@@ -149,6 +149,7 @@
     <Compile Include="Services\ReadingViewHelper.cs" />
     <Compile Include="Services\StorageService.cs" />
     <Compile Include="Services\WebView2NativeUiHandler.cs" />
+    <Compile Include="Services\WebViewFileDropService.cs" />
     <Compile Include="Views\AppUpdateDialog.xaml.cs">
       <DependentUpon>AppUpdateDialog.xaml</DependentUpon>
     </Compile>

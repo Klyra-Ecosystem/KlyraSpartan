@@ -139,6 +139,7 @@
                 <!-- Row 2: WebView2 + Error Overlay + Link Status Label + Bottom-Right Resize Grip -->
                 <Grid Grid.Row="2">
                     <muxc:WebView2 x:Name="PopupWebView"
+                                   AllowDrop="True"
                                    HorizontalAlignment="Stretch"
                                    VerticalAlignment="Stretch" />
 

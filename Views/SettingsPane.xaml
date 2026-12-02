@@ -715,7 +715,7 @@
                                    FontWeight="SemiBold"
                                    Foreground="{ThemeResource EdgePrimaryTextBrush}" />
                         <TextBlock x:Name="AboutVersionText"
-                                   Text="Klyra Spartan 1.0.0.0"
+                                   Text="Klyra Spartan 1.0.1.0"
                                    FontSize="12"
                                    Foreground="{ThemeResource EdgeSecondaryTextBrush}" />
                         <TextBlock x:Name="AboutDescriptionText"

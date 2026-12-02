@@ -10,7 +10,7 @@
   <Identity
     Name="3e091763-68dc-4d94-a11f-6df83687d818"
     Publisher="CN=Klyra Ecosystem"
-    Version="1.0.0.0" />
+    Version="1.0.1.0" />
 
   <mp:PhoneIdentity PhoneProductId="3e091763-68dc-4d94-a11f-6df83687d818" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 

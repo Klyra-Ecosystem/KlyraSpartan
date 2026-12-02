@@ -30,7 +30,9 @@ namespace Klyra_Remastered.Views
         public event EventHandler<bool> PinStateChanged;
         public event EventHandler<string> NavigateRequested;
         public event EventHandler<string> StatusMessageRequested;
+        public event EventHandler<DownloadRecord> AcceptDownloadRequested;
         public event EventHandler<DownloadRecord> SaveAsDownloadRequested;
+        public event EventHandler<DownloadRecord> CancelDownloadRequested;
         public event EventHandler<DownloadRecord> LaunchDownloadRequested;
 
         public HubPane()
@@ -337,8 +339,11 @@ namespace Klyra_Remastered.Views
 
                 try
                 {
-                    StorageFile file = record.PickedStorageFile ?? await StorageFile.GetFileFromPathAsync(record.FilePath);
-                    await Launcher.LaunchFileAsync(file);
+                    StorageFile file = await DownloadsStorageHelper.TryResolveDownloadedFileAsync(record);
+                    if (file == null || !await Launcher.LaunchFileAsync(file))
+                    {
+                        await DownloadsStorageHelper.OpenDownloadsFolderInExplorerAsync(record);
+                    }
                 }
                 catch
                 {
@@ -351,7 +356,14 @@ namespace Klyra_Remastered.Views
         {
             if ((sender as FrameworkElement)?.Tag is DownloadRecord record && record.IsAwaitingDecision)
             {
-                record.ConfirmStart(autoRun: false);
+                if (AcceptDownloadRequested != null)
+                {
+                    AcceptDownloadRequested.Invoke(this, record);
+                }
+                else
+                {
+                    record.ConfirmStart(autoRun: false);
+                }
             }
         }
 
@@ -367,6 +379,7 @@ namespace Klyra_Remastered.Views
         {
             if ((sender as FrameworkElement)?.Tag is DownloadRecord record && record.IsInterrupted)
             {
+                record.ResetFinalizationFlag();
                 if (!record.TryResume() && !string.IsNullOrWhiteSpace(record.Url))
                 {
                     NavigateRequested?.Invoke(this, record.Url);
@@ -378,7 +391,14 @@ namespace Klyra_Remastered.Views
         {
             if ((sender as FrameworkElement)?.Tag is DownloadRecord record)
             {
-                record.CancelDownload();
+                if (CancelDownloadRequested != null)
+                {
+                    CancelDownloadRequested.Invoke(this, record);
+                }
+                else
+                {
+                    record.CancelDownload();
+                }
             }
         }
 

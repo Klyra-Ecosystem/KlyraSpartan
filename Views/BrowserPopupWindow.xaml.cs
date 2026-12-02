@@ -239,6 +239,10 @@ namespace Klyra_Remastered.Views
 
             await core.AddScriptToExecuteOnDocumentCreatedAsync(
                 AutofillService.Instance.BuildDocumentCreatedScript());
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(
+                WebViewFileDropService.BuildDocumentCreatedScript());
+
+            WebViewFileDropService.Attach(PopupWebView, core);
 
             if (autofillHandler != null)
             {
